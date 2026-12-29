@@ -1,0 +1,24 @@
+[lint]
+typeAware = true
+
+[lint.rules]
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-require-imports" = "error"
+"no-unused-vars" = "error"
+"no-console" = "error"
+
+[fmt]
+singleQuote = true
+trailingComma = "all"
+printWidth = 80
+tabWidth = 2
+ignorePatterns = ["*.md"]
+
+[test]
+preload = ["./test/dom.ts"]
+coverage = true
+coverageReporter = ["text", "lcov"]
+coverageDir = "coverage"
+coverageThreshold = { lines = 0.8, functions = 0.8 }
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = ["test/**"]
