@@ -1,12 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { ApiError } from '../api/api-error.ts';
+import { hasCode } from '../api/api-error.ts';
 import { api } from '../api/client.ts';
 import { confirmSession } from '../auth/session.ts';
-import {
-  forgetVideo,
-  refreshVideos,
-  rememberVideo,
-} from '../videos/video-cache.ts';
+import { refreshVideos, rememberVideo } from '../videos/video-cache.ts';
+import { deleteVideo } from '../videos/video-commands.ts';
 import type { Extraction } from '../videos/video.ts';
 
 export interface NewVideo extends Extraction {
@@ -64,20 +61,12 @@ export class UploadGateway {
 
   async remove(id: string, signal: AbortSignal) {
     try {
-      await api.DELETE('/videos/{id}', { params: { path: { id } }, signal });
+      await deleteVideo(this.queryClient, id, signal);
     } catch (error) {
-      if (hasCode(error, 'VIDEO_ACTIVE')) {
-        await refreshVideos(this.queryClient);
-        return;
-      }
-      if (!hasCode(error, 'VIDEO_NOT_FOUND')) throw error;
+      if (!hasCode(error, 'VIDEO_ACTIVE')) throw error;
     }
-    forgetVideo(this.queryClient, id);
   }
 }
-
-const hasCode = (error: unknown, code: string) =>
-  error instanceof ApiError && error.code === code;
 
 interface UploadResponse {
   partSize: number | string;

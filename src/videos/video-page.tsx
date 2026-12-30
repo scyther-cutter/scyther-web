@@ -40,7 +40,7 @@ export function VideoPage() {
           video={video.data}
           upload={upload}
           preview={previews.get(id)}
-          onCancelled={close}
+          onRemoved={close}
         />
       )}
     </Dialog>

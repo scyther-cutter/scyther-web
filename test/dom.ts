@@ -6,6 +6,7 @@ GlobalRegistrator.register({ url: 'http://localhost:5173' });
 
 afterEach(() => {
   cleanup();
+  document.body.replaceChildren();
   localStorage.clear();
   document.documentElement.className = '';
 });

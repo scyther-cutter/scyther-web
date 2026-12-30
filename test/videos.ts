@@ -32,3 +32,11 @@ export const failed: Video = {
     message: 'O arquivo enviado não é um vídeo válido.',
   },
 };
+
+export const sizeMismatch: Video = {
+  ...failed,
+  error: {
+    code: 'SIZE_MISMATCH',
+    message: 'O arquivo recebido não tem o tamanho informado.',
+  },
+};

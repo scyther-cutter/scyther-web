@@ -2,8 +2,6 @@
 
 SPA do Scyther: cadastro, login, upload de vídeos, progresso em tempo real e download (React, Vite, TypeScript, TanStack Router e Query, React Hook Form, Zod, Tailwind).
 
-Por enquanto, dá para criar conta, entrar, sair, enviar vídeos e acompanhar cada um ao vivo. As ações (baixar, reprocessar e excluir) vêm na próxima fatia.
-
 O design está em [2026-12-29-scyther-web-design.md](https://github.com/scyther-cutter/scyther-docs/blob/main/docs/superpowers/specs/2026-12-29-scyther-web-design.md).
 
 ## Desenvolvimento
@@ -48,6 +46,19 @@ A sessão é um cookie `HttpOnly` que a API grava no login. O front não guarda 
 - Um vídeo em `PENDING_UPLOAD` que esta aba não transmite aparece como "Envio interrompido", nunca como "Enviando". O filtro "Envio interrompido" também deixa de fora os envios em andamento.
 - A miniatura vem de `/api/videos/:id/thumbnail` só em `COMPLETED`. Antes disso, os vídeos enviados nesta aba mostram um quadro tirado pelo navegador, e os demais mostram um ícone.
 - As consultas não são repetidas sozinhas quando falham: a tela mostra o erro com "Tentar de novo". Quando a rede volta, elas são refeitas.
+
+## Ações
+
+| Ação | Quando aparece |
+|---|---|
+| Baixar | `COMPLETED`, até o `expiresAt` |
+| Reprocessar | `COMPLETED` ou `FAILED`, até o `expiresAt`. Não aparece em falha por `SIZE_MISMATCH`, porque o original foi apagado |
+| Excluir | Todos, menos `QUEUED`, `PROCESSING` e os envios em andamento nesta aba, que têm Cancelar |
+
+- Baixar e Reprocessar somem quando o prazo passa com a tela aberta, mesmo antes de a API marcar `EXPIRED`.
+- Quando a API recusa (404, 409 ou 410), o app mostra o motivo que ela deu e consulta os vídeos de novo. A explicação continua na tela mesmo que o vídeo saia da lista. Um 404 ao excluir conta como excluído.
+- Enquanto a API não responde, o diálogo de reprocessar ou excluir não fecha, para a resposta não se perder.
+- O download é um link para `/api/videos/:id/download`, que redireciona para o S3. Ao clicar, o app primeiro pede o link sem seguir o redirecionamento, para saber se a API recusa, e depois o abre num `iframe` oculto. Aberto direto na página, ele dispararia o aviso de saída durante um envio, e uma recusa seria salva como arquivo. O zip vai do S3 para o disco, sem passar pela memória da página.
 
 ## Envio
 

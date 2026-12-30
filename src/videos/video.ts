@@ -50,6 +50,19 @@ export function statusMessage({ status, error }: Video) {
   }
 }
 
+export function availableActions({ status, error, expiresAt }: Video) {
+  const expired = !!expiresAt && Date.parse(expiresAt) <= Date.now();
+  const finished = status === 'COMPLETED' || status === 'FAILED';
+  const sourceKept = error?.code !== 'SIZE_MISMATCH';
+  return {
+    download: status === 'COMPLETED' && !expired,
+    reprocess: finished && sourceKept && !expired,
+    delete: status !== 'QUEUED' && status !== 'PROCESSING',
+  };
+}
+
+export type AvailableActions = ReturnType<typeof availableActions>;
+
 export function videoSummary(video: Video) {
   return (
     statusMessage(video) ??

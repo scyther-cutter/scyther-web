@@ -39,3 +39,6 @@ function isErrorBody(body: unknown): body is ErrorBody {
   const error = (body as Partial<ErrorBody> | null)?.error;
   return typeof error?.code === 'string' && typeof error.message === 'string';
 }
+
+export const hasCode = (error: unknown, code: string) =>
+  error instanceof ApiError && error.code === code;

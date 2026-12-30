@@ -5,11 +5,18 @@ import { Button } from './button.tsx';
 interface DialogProps {
   title: string;
   wide?: boolean;
+  locked?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
 
-export function Dialog({ title, wide, onClose, children }: DialogProps) {
+export function Dialog({
+  title,
+  wide,
+  locked = false,
+  onClose,
+  children,
+}: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -22,8 +29,11 @@ export function Dialog({ title, wide, onClose, children }: DialogProps) {
       ref={ref}
       aria-labelledby={titleId}
       onClose={onClose}
+      onCancel={(event) => {
+        if (locked) event.preventDefault();
+      }}
       onMouseDown={(event) => {
-        if (event.target === ref.current) ref.current.close();
+        if (event.target === ref.current && !locked) ref.current.close();
       }}
       className={`m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-line bg-surface text-text backdrop:bg-black/60 ${
         wide
@@ -43,6 +53,7 @@ export function Dialog({ title, wide, onClose, children }: DialogProps) {
             variant="icon"
             className="-mr-2 shrink-0"
             aria-label="Fechar"
+            disabled={locked}
             onClick={() => ref.current?.close()}
           >
             <X size={18} />
