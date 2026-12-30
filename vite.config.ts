@@ -1,13 +1,19 @@
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-const apiPaths = ['/auth', '/me', '/videos', '/docs', '/health'];
-const apiUrl = process.env.API_URL ?? 'http://localhost:3000';
+const target = process.env.API_URL ?? 'http://localhost:3000';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
-    proxy: Object.fromEntries(apiPaths.map((path) => [path, apiUrl])),
+    proxy: {
+      '^/api/(auth|me|videos)([/?]|$)': {
+        target,
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
+      '^/api([/?]|$)': { target, bypass: () => false },
+    },
   },
 });
