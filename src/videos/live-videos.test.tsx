@@ -15,7 +15,8 @@ import {
   signedOut,
   startFakeApi,
 } from '../../test/fake-api.ts';
-import { openApp } from '../../test/open-app.tsx';
+import { progressOf } from '../../test/live.ts';
+import { loadedApp, openApp } from '../../test/open-app.tsx';
 import {
   fakeEnvironment,
   queued,
@@ -24,23 +25,10 @@ import {
 } from '../../test/uploads.ts';
 import { completed, processing } from '../../test/videos.ts';
 
-const progressOf = (videoId: string, percent: number) => ({
-  videoId,
-  percent,
-  updatedAt: '2026-12-30T12:00:00.000Z',
-});
-
 const processingBar = { name: 'Processando cachoeira.mp4' };
 
 const percentOf = (view: Pick<RenderResult, 'queryByRole'>) =>
   view.queryByRole('progressbar', processingBar)?.getAttribute('aria-valuenow');
-
-const loadedApp = async (path = '/') => {
-  const { events, time, environment } = fakeEnvironment();
-  const { view, href } = openApp(path, environment);
-  await view.findAllByRole('heading', { name: 'cachoeira.mp4' });
-  return { events, time, view, href };
-};
 
 async function signOut(view: RenderResult) {
   await userEvent.click(

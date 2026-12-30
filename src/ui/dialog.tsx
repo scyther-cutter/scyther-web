@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { Announcer } from './announcements.tsx';
 import { Button } from './button.tsx';
 
 interface DialogProps {
@@ -18,10 +19,15 @@ export function Dialog({
   children,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<Element>(null);
   const titleId = useId();
 
   useEffect(() => {
+    opener.current ??= document.activeElement;
     if (!ref.current?.open) ref.current?.showModal();
+    return () => {
+      returnFocus(opener.current);
+    };
   }, []);
 
   return (
@@ -41,6 +47,7 @@ export function Dialog({
           : 'w-[min(29rem,calc(100%-2rem))]'
       }`}
     >
+      <Announcer />
       <div className="p-6">
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2
@@ -63,4 +70,17 @@ export function Dialog({
       </div>
     </dialog>
   );
+}
+
+function returnFocus(opener: Element | null) {
+  const target =
+    opener?.isConnected && opener !== document.body ? opener : fallbackFocus();
+  if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+}
+
+function fallbackFocus() {
+  const openDialog = [...document.querySelectorAll('dialog[open]')].at(-1);
+  return openDialog
+    ? openDialog.querySelector('button')
+    : document.querySelector('main');
 }

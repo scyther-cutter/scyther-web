@@ -4,7 +4,7 @@ import { Progress } from '../ui/progress.tsx';
 import { sourceSummary } from '../videos/video.ts';
 import type { Upload, UploadState } from './upload-manager.ts';
 
-const labels: Record<UploadState, string> = {
+export const uploadLabels: Record<UploadState, string> = {
   waiting: 'Aguardando envio',
   sending: 'Enviando',
   paused: 'Pausado até a conexão voltar',
@@ -25,7 +25,7 @@ export function UploadStatus({ upload }: { upload: Upload }) {
 
   return (
     <>
-      <Badge tone={tones[state]}>{labels[state]}</Badge>
+      <Badge tone={tones[state]}>{uploadLabels[state]}</Badge>
       <span
         className={`tabular-nums ${failure ? 'text-danger' : 'text-muted'}`}
       >
@@ -44,7 +44,7 @@ export function UploadProgress({ upload }: { upload: Upload }) {
       <Progress
         label={`Enviando ${video.filename}`}
         value={percent}
-        paused={state === 'paused'}
+        disconnected={state === 'paused'}
       />
     </div>
   );

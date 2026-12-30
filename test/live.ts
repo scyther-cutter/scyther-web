@@ -60,3 +60,9 @@ export function fakeEvents() {
     },
   };
 }
+
+export const progressOf = (videoId: string, percent: number) => ({
+  videoId,
+  percent,
+  updatedAt: '2026-12-30T12:00:00.000Z',
+});

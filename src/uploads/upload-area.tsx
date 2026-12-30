@@ -57,10 +57,10 @@ export function UploadArea({ picker, onAdded }: UploadAreaProps) {
       />
       <div className="relative mx-auto grid max-w-6xl px-5 py-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-8">
         <div>
-          <h1 className="max-w-[13rem] text-2xl leading-tight font-bold sm:max-w-none sm:text-3xl">
+          <h1 className="max-w-[11rem] text-2xl leading-tight font-bold sm:max-w-none sm:text-3xl">
             Solte o vídeo. O Scyther corta.
           </h1>
-          <p className="mt-2 max-w-[13rem] text-on-band-muted sm:max-w-none">
+          <p className="mt-2 max-w-[11rem] text-on-band-muted sm:max-w-none">
             Você recebe os frames em um .zip e um e-mail quando terminar.
           </p>
           <div className="relative z-10 mt-6 rounded-2xl bg-surface p-4 text-text sm:p-5">

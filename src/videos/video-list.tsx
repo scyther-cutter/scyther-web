@@ -13,6 +13,7 @@ import { StatusBadge } from './status-badge.tsx';
 import { Thumbnail } from './thumbnail.tsx';
 import { useAvailableActions } from './use-available-actions.ts';
 import { useProcessingPercent } from './use-processing-percent.ts';
+import { useStatusAnnouncements } from './use-status-announcements.ts';
 import {
   VideoActionDialog,
   type ActionDialog,
@@ -49,6 +50,7 @@ export function VideoList({
   const rows = status
     ? withoutUploads(videos, uploads)
     : withUploads(videos, uploads);
+  useStatusAnnouncements(videos, uploads);
 
   return (
     <section aria-labelledby="videos-title">

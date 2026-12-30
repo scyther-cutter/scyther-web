@@ -19,3 +19,10 @@ export function openApp(
   const view = render(<App router={router} />);
   return { view, href: () => router.state.location.href };
 }
+
+export async function loadedApp(path = '/') {
+  const { environment, ...fakes } = fakeEnvironment();
+  const { view, href } = openApp(path, environment);
+  await view.findAllByRole('heading', { name: 'cachoeira.mp4' });
+  return { ...fakes, view, href };
+}

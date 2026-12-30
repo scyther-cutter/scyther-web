@@ -16,6 +16,7 @@ interface AccountMenuProps {
 export function AccountMenu({ name, email }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -24,7 +25,10 @@ export function AccountMenu({ name, email }: AccountMenuProps) {
       if (!ref.current?.contains(event.target as Node)) setOpen(false);
     };
     const closeFromKeyboard = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key !== 'Escape') return;
+      if (ref.current?.querySelector('dialog')) return;
+      setOpen(false);
+      toggle.current?.focus();
     };
     document.addEventListener('pointerdown', closeFromOutside);
     document.addEventListener('keydown', closeFromKeyboard);
@@ -35,8 +39,17 @@ export function AccountMenu({ name, email }: AccountMenuProps) {
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    <div
+      ref={ref}
+      className="relative"
+      onBlur={({ currentTarget, relatedTarget }) => {
+        if (relatedTarget && !currentTarget.contains(relatedTarget)) {
+          setOpen(false);
+        }
+      }}
+    >
       <Button
+        ref={toggle}
         variant="ghost"
         aria-expanded={open}
         aria-label={`Conta de ${name}`}
