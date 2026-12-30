@@ -176,4 +176,15 @@
       border-color: var(--color-danger);
     }
   }
+
+  .skeleton {
+    background: var(--color-soft);
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
 }

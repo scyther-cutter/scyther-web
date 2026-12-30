@@ -2,6 +2,7 @@ import { Outlet, useRouteContext } from '@tanstack/react-router';
 import { AccountMenu } from '../auth/account-menu.tsx';
 import { Logo, ScytherArt } from '../ui/brand.tsx';
 import { ThemeToggle } from '../ui/theme-toggle.tsx';
+import { VideoList } from './video-list.tsx';
 
 export function DashboardPage() {
   const { user } = useRouteContext({ from: '/dashboard' });
@@ -47,7 +48,7 @@ export function DashboardPage() {
       </section>
 
       <main className="mx-auto max-w-6xl px-5 py-8">
-        <h2 className="text-xl font-bold">Seus vídeos</h2>
+        <VideoList />
       </main>
 
       <Outlet />
