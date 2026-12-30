@@ -3,16 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { expect, test } from 'bun:test';
 import {
   apiError,
+  loggedIn,
   signedIn,
   signedOut,
   startFakeApi,
 } from '../../test/fake-api.ts';
 import { openApp } from '../../test/open-app.tsx';
-
-const token = {
-  status: 200,
-  body: { token: 'jwt', expiresAt: '2026-12-29T13:00:00.000Z' },
-};
 
 async function signIn(view: RenderResult) {
   await userEvent.type(
@@ -26,7 +22,7 @@ async function signIn(view: RenderResult) {
 test('a video link asks for the sign in and then opens the video', async () => {
   const api = await startFakeApi({
     'GET /me': signedOut,
-    'POST /auth/login': token,
+    'POST /auth/login': loggedIn,
   });
   const { view, href } = openApp('/videos/42');
   await view.findByRole('heading', { level: 1, name: 'Entrar' });
@@ -54,7 +50,7 @@ test.each([
 ])('ignores the external redirect %j', async (redirect) => {
   const api = await startFakeApi({
     'GET /me': signedOut,
-    'POST /auth/login': token,
+    'POST /auth/login': loggedIn,
   });
   const { view, href } = openApp(
     `/login?redirect=${encodeURIComponent(redirect)}`,
@@ -109,7 +105,7 @@ test('a wrong password says so and lets the person try again', async () => {
   expect((view.getByLabelText('Senha') as HTMLInputElement).value).toBe('');
   expect(href()).toBe('/login');
 
-  api.change({ 'GET /me': signedIn, 'POST /auth/login': token });
+  api.change({ 'GET /me': signedIn, 'POST /auth/login': loggedIn });
   await userEvent.type(view.getByLabelText('Senha'), 'uma-senha');
   await userEvent.click(view.getByRole('button', { name: 'Entrar' }));
 

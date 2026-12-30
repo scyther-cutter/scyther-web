@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test } from 'bun:test';
 import {
   apiError,
+  loggedIn,
   signedIn,
   signedOut,
   startFakeApi,
@@ -22,10 +23,7 @@ test('a 401 on a protected page says the session expired and keeps the way back'
   const api = await startFakeApi({
     'GET /me': signedIn,
     'GET /videos': signedOut,
-    'POST /auth/login': {
-      status: 200,
-      body: { token: 'jwt', expiresAt: '2026-12-29T13:00:00.000Z' },
-    },
+    'POST /auth/login': loggedIn,
   });
   const { view, href } = openApp('/videos/42');
   await view.findByRole('dialog', { name: 'Detalhes do vídeo' });
@@ -50,6 +48,34 @@ test('a 401 on a protected page says the session expired and keeps the way back'
   await view.findByRole('dialog', { name: 'Detalhes do vídeo' });
   expect(href()).toBe('/videos/42');
   expect(api.sent('GET /me')).toHaveLength(2);
+});
+
+test('a late 401 of the previous session does not end the new one', async () => {
+  const late = Promise.withResolvers<void>();
+  const api = await startFakeApi({
+    'GET /me': signedIn,
+    'GET /videos': signedOut,
+    'GET /videos/42': { ...signedOut, after: late.promise },
+    'POST /auth/login': loggedIn,
+  });
+  const { view } = openApp('/');
+  await view.findByText('Seus vídeos');
+  const slow = client.GET('/videos/{id}', { params: { path: { id: '42' } } });
+  await act(() => Promise.allSettled([client.GET('/videos')]));
+  await userEvent.type(
+    await view.findByRole('textbox', { name: 'E-mail' }),
+    'ana@exemplo.com',
+  );
+  await userEvent.type(view.getByLabelText('Senha'), 'uma-senha');
+  await userEvent.click(view.getByRole('button', { name: 'Entrar' }));
+  await view.findByText('Seus vídeos');
+
+  late.resolve();
+  await act(() => Promise.allSettled([slow]));
+
+  expect(view.queryByText('Sua sessão expirou. Entre de novo.')).toBeNull();
+  expect(view.getByText('Seus vídeos')).toBeDefined();
+  expect(api.sent('GET /videos/42')).toHaveLength(1);
 });
 
 test('arriving without a session is not an expired session', async () => {

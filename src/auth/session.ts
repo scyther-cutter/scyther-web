@@ -14,6 +14,8 @@ async function currentUser(signal: AbortSignal) {
   }
 }
 
+type User = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
+
 export const sessionQuery = queryOptions({
   queryKey: ['session'],
   queryFn: ({ signal }) => currentUser(signal),
@@ -31,10 +33,18 @@ export async function signOut(router: AppRouter) {
 export function watchSessionExpiry(router: AppRouter) {
   const { queryClient } = router.options.context;
 
+  const currentSession = () => queryClient.getQueryData(sessionQuery.queryKey);
+  const sessionOfRequest = new WeakMap<Request, User>();
+
   const expireSession: Middleware = {
-    onResponse({ response }) {
-      const signedIn = queryClient.getQueryData(sessionQuery.queryKey);
-      if (response.status !== 401 || !signedIn) return;
+    onRequest({ request }) {
+      const session = currentSession();
+      if (session) sessionOfRequest.set(request, session);
+    },
+    onResponse({ request, response }) {
+      const session = sessionOfRequest.get(request);
+      if (response.status !== 401 || !session) return;
+      if (session !== currentSession()) return;
 
       forgetSession(queryClient);
       void router.navigate({

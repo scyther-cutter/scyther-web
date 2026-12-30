@@ -1,14 +1,14 @@
-import { afterEach } from 'bun:test';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { startHttpServer } from './http-server.ts';
+import { serve } from './serve.ts';
 
 interface FakeResponse {
   status: number;
   body?: unknown;
   headers?: Record<string, string>;
+  after?: Promise<void>;
 }
 
-export type Routes = Record<string, FakeResponse>;
+type Routes = Record<string, FakeResponse>;
 
 export const ana = { id: 'u1', name: 'Ana Souza', email: 'ana@exemplo.com' };
 
@@ -19,20 +19,16 @@ export const apiError = (
   headers?: Record<string, string>,
 ): FakeResponse => ({ status, body: { error: { code, message } }, headers });
 
+export const loggedIn: FakeResponse = {
+  status: 200,
+  body: { token: 'jwt', expiresAt: '2026-12-29T13:00:00.000Z' },
+};
 export const signedIn: FakeResponse = { status: 200, body: ana };
 export const signedOut = apiError(
   401,
   'UNAUTHORIZED',
   'Sessão inválida ou expirada.',
 );
-
-let stop: (() => void) | undefined;
-
-afterEach(() => {
-  stop?.();
-  stop = undefined;
-  window.happyDOM.setURL('http://localhost:5173');
-});
 
 export async function startFakeApi(initial: Routes) {
   const routes = { ...initial };
@@ -48,7 +44,8 @@ export async function startFakeApi(initial: Routes) {
     const route = `${request.method} ${request.url?.replace(/^\/api/, '')}`;
     requests.push({ route, body: text ? JSON.parse(text) : undefined });
 
-    const { status, body, headers } = routes[route] ?? { status: 404 };
+    const { status, body, headers, after } = routes[route] ?? { status: 404 };
+    await after;
     response.writeHead(status, {
       'content-type': 'application/json',
       ...headers,
@@ -56,15 +53,12 @@ export async function startFakeApi(initial: Routes) {
     response.end(body === undefined ? undefined : JSON.stringify(body));
   };
 
-  const server = await startHttpServer((request, response) => {
+  await serve((request, response) => {
     void respond(request, response);
   });
-  stop = server.stop;
-  window.happyDOM.setURL(`http://localhost:${server.port}`);
 
   return {
     change: (next: Routes) => Object.assign(routes, next),
-    stop: server.stop,
     sent: (route: string) =>
       requests.filter((request) => request.route === route),
   };

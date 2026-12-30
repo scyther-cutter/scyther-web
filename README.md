@@ -40,7 +40,7 @@ O CI não confere se o arquivo está em dia, porque precisaria da API.
 A sessão é um cookie `HttpOnly` que a API grava no login. O front não guarda token nem data de expiração: quem está logado é a resposta de `GET /api/me`, consultada ao abrir o app e depois de cada login.
 
 - As telas do painel exigem sessão. Sem ela, o endereço vai para `/login?redirect=<caminho>`, e o login volta para lá. Só caminhos internos são aceitos no `redirect`.
-- Um 401 em qualquer chamada feita com a sessão aberta limpa os dados em cache e mostra o login com "Sua sessão expirou", sem recarregar a página. Isso fica em `watchSessionExpiry`, no cliente da API, então vale também para chamadas fora do TanStack Query.
+- Um 401 em qualquer chamada feita com a sessão aberta limpa os dados em cache e mostra o login com "Sua sessão expirou", sem recarregar a página. Quem faz isso é o `watchSessionExpiry` (`src/auth/session.ts`), que observa o cliente da API e por isso cobre também chamadas fora do TanStack Query. Um 401 atrasado de uma sessão anterior é ignorado.
 
 ## Verificações
 

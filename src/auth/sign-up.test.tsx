@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test';
 import {
   ana,
   apiError,
+  loggedIn,
   signedIn,
   signedOut,
   startFakeApi,
@@ -33,10 +34,7 @@ test('a new account leads to the sign in, which still goes back to the video', a
   const api = await startFakeApi({
     'GET /me': signedOut,
     'POST /auth/register': { status: 201, body: ana },
-    'POST /auth/login': {
-      status: 200,
-      body: { token: 'jwt', expiresAt: '2026-12-29T13:00:00.000Z' },
-    },
+    'POST /auth/login': loggedIn,
   });
   const { view, href } = openApp('/videos/42');
   await userEvent.click(await view.findByRole('link', { name: 'Criar conta' }));
@@ -87,6 +85,24 @@ test('an e-mail in use is said in the field, with a shortcut to sign in', async 
     (view.getByRole('textbox', { name: 'E-mail' }) as HTMLInputElement).value,
   ).toBe('ana@exemplo.com');
   expect(view.queryByRole('status')).toBeNull();
+});
+
+test('changing an e-mail in use clears its error', async () => {
+  await startFakeApi({
+    'GET /me': signedOut,
+    'POST /auth/register': apiError(
+      409,
+      'EMAIL_TAKEN',
+      'Este e-mail já está em uso.',
+    ),
+  });
+  const { view } = openApp('/register');
+  await signUp(view);
+  await view.findByRole('link', { name: 'Entrar com ele' });
+
+  await userEvent.type(view.getByRole('textbox', { name: 'E-mail' }), '.br');
+
+  expect(view.queryByRole('link', { name: 'Entrar com ele' })).toBeNull();
 });
 
 const nameMessage = 'Informe um nome de até 100 caracteres.';

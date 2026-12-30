@@ -37,17 +37,19 @@ function RegisterForm() {
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const register = useMutation({
-    mutationFn: () =>
-      api.POST('/auth/register', { body: { name, email, password } }),
-    onSuccess: () =>
+    mutationFn: (account: { name: string; email: string; password: string }) =>
+      api.POST('/auth/register', { body: account }),
+    onSuccess: (_, { email }) =>
       navigate({
         to: '/login',
         search: true,
         state: { notice: 'account-created', email },
       }),
   });
-  const emailTaken =
-    register.error instanceof ApiError && register.error.code === 'EMAIL_TAKEN';
+  const refusedEmail =
+    register.error instanceof ApiError && register.error.code === 'EMAIL_TAKEN'
+      ? register.variables?.email
+      : undefined;
 
   const submit = () => {
     const invalid = {
@@ -57,7 +59,9 @@ function RegisterForm() {
     };
     setErrors(invalid);
     register.reset();
-    if (!invalid.name && !invalid.email && !invalid.password) register.mutate();
+    if (!invalid.name && !invalid.email && !invalid.password) {
+      register.mutate({ name, email, password });
+    }
   };
 
   return (
@@ -69,7 +73,7 @@ function RegisterForm() {
         submit();
       }}
     >
-      {register.error && !emailTaken && (
+      {register.error && refusedEmail === undefined && (
         <Notice tone="danger">{register.error.message}</Notice>
       )}
       <Field
@@ -88,7 +92,7 @@ function RegisterForm() {
         hint="Avisamos por aqui quando um vídeo ficar pronto ou falhar."
         error={
           errors.email ??
-          (emailTaken ? <EmailTaken email={email} /> : undefined)
+          (refusedEmail === email ? <EmailTaken email={email} /> : undefined)
         }
         value={email}
         onChange={(event) => {
