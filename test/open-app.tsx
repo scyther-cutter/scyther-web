@@ -2,10 +2,13 @@ import { createMemoryHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import { onTestFinished } from 'bun:test';
 import { App } from '../src/app.tsx';
-import { createAppRouter } from '../src/router.tsx';
-import type { UploadEnvironment } from '../src/uploads/upload-manager.ts';
+import { createAppRouter, type AppEnvironment } from '../src/router.tsx';
+import { fakeEnvironment } from './uploads.ts';
 
-export function openApp(path: string, environment?: UploadEnvironment) {
+export function openApp(
+  path: string,
+  environment: AppEnvironment = fakeEnvironment().environment,
+) {
   const router = createAppRouter(
     createMemoryHistory({ initialEntries: [path] }),
     environment,

@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '../ui/button.tsx';
 import { Notice } from '../ui/notice.tsx';
@@ -7,8 +8,10 @@ import { UploadActions } from '../uploads/upload-actions.tsx';
 import { UploadProgress, UploadStatus } from '../uploads/upload-status.tsx';
 import { useUploads } from '../uploads/use-uploads.ts';
 import { panel, videoRow } from './list-styles.ts';
+import { ProcessingProgress } from './processing-progress.tsx';
 import { StatusBadge } from './status-badge.tsx';
 import { Thumbnail } from './thumbnail.tsx';
+import { useProcessingPercent } from './use-processing-percent.ts';
 import {
   LoadingVideos,
   NoVideos,
@@ -75,9 +78,11 @@ export function VideoList({
           ))}
         </ul>
       )}
-      {list.hasNextPage && (
+      {list.data && list.hasNextPage && (
         <LoadMore
-          loading={list.isFetchingNextPage}
+          key={status}
+          loadedPages={list.data.pages.length}
+          fetching={list.isFetching}
           failed={list.isFetchNextPageError}
           onLoad={() => void list.fetchNextPage()}
         />
@@ -139,12 +144,20 @@ function StatusFilter({ value, onChange }: StatusFilterProps) {
 }
 
 interface LoadMoreProps {
-  loading: boolean;
+  loadedPages: number;
+  fetching: boolean;
   failed: boolean;
   onLoad: () => void;
 }
 
-function LoadMore({ loading, failed, onLoad }: LoadMoreProps) {
+function LoadMore({ loadedPages, fetching, failed, onLoad }: LoadMoreProps) {
+  const [wantedPages, setWantedPages] = useState(loadedPages);
+  const loading = wantedPages > loadedPages && !failed;
+
+  useEffect(() => {
+    if (loading && !fetching) onLoad();
+  });
+
   const label = failed ? 'Tentar de novo' : 'Carregar mais';
 
   return (
@@ -152,7 +165,14 @@ function LoadMore({ loading, failed, onLoad }: LoadMoreProps) {
       {failed && (
         <Notice tone="danger">Não deu para carregar mais vídeos.</Notice>
       )}
-      <Button variant="ghost" busy={loading} onClick={onLoad}>
+      <Button
+        variant="ghost"
+        busy={loading}
+        onClick={() => {
+          if (failed) onLoad();
+          else setWantedPages(loadedPages + 1);
+        }}
+      >
         {loading ? 'Carregando' : label}
       </Button>
     </div>
@@ -165,8 +185,13 @@ interface VideoItemProps extends Row {
 
 function VideoItem({ video, upload, preview }: VideoItemProps) {
   const { filename, status } = video;
+  const processingPercent = useProcessingPercent(video);
   const thumbnail = (
-    <Thumbnail video={video} preview={preview} progress={upload?.percent} />
+    <Thumbnail
+      video={video}
+      preview={preview}
+      progress={upload?.percent ?? processingPercent}
+    />
   );
 
   return (
@@ -202,7 +227,11 @@ function VideoItem({ video, upload, preview }: VideoItemProps) {
             </>
           )}
         </div>
-        {upload && <UploadProgress upload={upload} />}
+        {upload ? (
+          <UploadProgress upload={upload} />
+        ) : (
+          <ProcessingProgress video={video} percent={processingPercent} />
+        )}
       </div>
       {upload && (
         <div className="col-span-2 flex justify-end gap-1 empty:hidden lg:col-span-1">

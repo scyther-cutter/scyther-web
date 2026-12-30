@@ -3,6 +3,7 @@ import { TransferError, type PutPart } from '../src/uploads/put-part.ts';
 import type { Clock } from '../src/uploads/upload-manager.ts';
 import type { Video } from '../src/videos/video.ts';
 import { signedIn, startFakeApi } from './fake-api.ts';
+import { fakeEvents } from './live.ts';
 import { processing } from './videos.ts';
 
 export const partSize = 4;
@@ -130,6 +131,10 @@ export function fakeClock() {
     now: () => now,
     sleep: (milliseconds, signal) =>
       new Promise((resolve) => {
+        if (signal.aborted) {
+          resolve();
+          return;
+        }
         sleepers.push({ until: now + milliseconds, wake: resolve });
         signal.addEventListener('abort', () => {
           resolve();
@@ -155,10 +160,13 @@ export function fakeClock() {
 export function fakeEnvironment() {
   const transport = fakeTransport();
   const time = fakeClock();
+  const events = fakeEvents();
   return {
     transport,
     time,
+    events,
     environment: {
+      openEvents: events.openEvents,
       putPart: transport.putPart,
       clock: time.clock,
       preview: (file: File) =>
