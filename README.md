@@ -1,6 +1,6 @@
 # scyther-web
 
-SPA do Scyther: cadastro, login, upload de vídeos, progresso em tempo real e download (React, Vite, TypeScript, TanStack Router e Query, React Hook Form, Tailwind).
+SPA do Scyther: cadastro, login, upload de vídeos, progresso em tempo real e download (React, Vite, TypeScript, TanStack Router e Query, React Hook Form, Zod, Tailwind).
 
 Por enquanto, dá para criar conta, entrar e sair. A lista e o envio de vídeos vêm nas próximas fatias.
 

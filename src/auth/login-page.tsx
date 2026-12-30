@@ -1,3 +1,4 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
@@ -7,7 +8,7 @@ import { ScytherArt } from '../ui/brand.tsx';
 import { Button } from '../ui/button.tsx';
 import { Field, PasswordField } from '../ui/field.tsx';
 import { Notice } from '../ui/notice.tsx';
-import { emailError } from './account-rules.ts';
+import { credentialsSchema, type Credentials } from './account-schemas.ts';
 import { AsideCopy, AuthLayout } from './auth-layout.tsx';
 import { sessionQuery } from './session.ts';
 import { useCountdown } from './use-countdown.ts';
@@ -38,17 +39,13 @@ export function LoginPage() {
   );
 }
 
-interface Credentials {
-  email: string;
-  password: string;
-}
-
 function LoginForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { notice, email: knownEmail = '' } = useLocation().state;
   const { register, handleSubmit, resetField, formState } =
     useForm<Credentials>({
+      resolver: zodResolver(credentialsSchema),
       defaultValues: { email: knownEmail, password: '' },
     });
   const { errors } = formState;
@@ -81,14 +78,14 @@ function LoginForm() {
       {notice && login.isIdle && <LoginNotice notice={notice} />}
       <LoginError error={login.error} blocked={blockedFor > 0} />
       <Field
-        {...register('email', { validate: emailError })}
+        {...register('email')}
         label="E-mail"
         type="email"
         autoComplete="email"
         error={errors.email?.message}
       />
       <PasswordField
-        {...register('password', { required: 'Informe a senha.' })}
+        {...register('password')}
         label="Senha"
         autoComplete="current-password"
         error={errors.password?.message}

@@ -1,3 +1,4 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
@@ -7,7 +8,7 @@ import { ScytherArt } from '../ui/brand.tsx';
 import { Button } from '../ui/button.tsx';
 import { Field, PasswordField } from '../ui/field.tsx';
 import { Notice } from '../ui/notice.tsx';
-import { emailError, nameError, passwordError } from './account-rules.ts';
+import { accountSchema, type Account } from './account-schemas.ts';
 import { AsideCopy, AuthLayout } from './auth-layout.tsx';
 
 export function RegisterPage() {
@@ -23,16 +24,13 @@ export function RegisterPage() {
   );
 }
 
-interface Account {
-  name: string;
-  email: string;
-  password: string;
-}
-
 function RegisterForm() {
   const navigate = useNavigate();
   const { register, handleSubmit, getValues, setError, formState } =
-    useForm<Account>({ defaultValues: { name: '', email: '', password: '' } });
+    useForm<Account>({
+      resolver: zodResolver(accountSchema),
+      defaultValues: { name: '', email: '', password: '' },
+    });
   const { errors } = formState;
 
   const signUp = useMutation({
@@ -65,13 +63,13 @@ function RegisterForm() {
         <Notice tone="danger">{signUp.error.message}</Notice>
       )}
       <Field
-        {...register('name', { validate: nameError })}
+        {...register('name')}
         label="Nome"
         autoComplete="name"
         error={errors.name?.message}
       />
       <Field
-        {...register('email', { validate: emailError })}
+        {...register('email')}
         label="E-mail"
         type="email"
         autoComplete="email"
@@ -85,7 +83,7 @@ function RegisterForm() {
         }
       />
       <PasswordField
-        {...register('password', { validate: passwordError })}
+        {...register('password')}
         label="Senha"
         autoComplete="new-password"
         hint="De 8 a 72 caracteres."
