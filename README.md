@@ -86,13 +86,14 @@ Enquanto há sessão, o `LiveVideos` (`src/videos/live-videos.ts`) mantém uma c
 
 - Quando um vídeo sai de `PROCESSING`, o progresso dele é descartado. Assim, um reprocessamento não começa com a barra da execução anterior.
 - O corte só aparece nos vídeos enviados nesta aba, porque os outros não têm miniatura antes de `COMPLETED`.
-- Sem conexão, uma faixa avisa no topo do painel e as barras ficam em cinza. Vale para a rede do navegador e para a API fora do ar. Quando a rede volta, o app reconecta na hora, e o `ready` traz o que mudou nesse meio-tempo.
+- Sem conexão, uma faixa avisa no topo do painel e as barras de processamento ficam em cinza. Vale para a rede do navegador e para a API fora do ar. As barras de envio só param sem rede, porque os arquivos vão direto para o S3. Quando a rede volta, o app reconecta na hora, e o `ready` traz o que mudou nesse meio-tempo.
 - O navegador reconecta sozinho quando a rede cai, mas desiste quando a resposta não é 200, como num 502 durante um deploy. Nesse caso o app consulta `/api/me`: com 401, mostra a sessão expirada; senão, abre outra conexão depois de 1 s, dobrando a espera até 30 s.
 
 ## Acessibilidade
 
-- Tudo funciona pelo teclado, com foco visível. Ao fechar um diálogo, o foco volta para o que o abriu ou, se isso saiu da tela, para a lista de vídeos.
-- O `StatusAnnouncer` (`src/videos/status-announcer.tsx`) anuncia a leitores de tela cada mudança de status com o nome do vídeo, mesmo que o filtro o tire da lista. Com o detalhe aberto, quem anuncia é a linha de status dele, porque o navegador esconde o resto da página.
+- Tudo funciona pelo teclado, com foco visível. Ao fechar um diálogo, o foco volta para o que o abriu ou, se isso saiu da tela, para o diálogo que continua aberto ou para a lista de vídeos.
+- Cada mudança de status é anunciada a leitores de tela com o nome do vídeo, mesmo que o filtro o tire da lista. A queda e a volta da conexão também são.
+- Os anúncios passam pelo `useAnnounce` (`src/ui/announcements.tsx`). O `Announcer` que os lê existe no painel e em cada diálogo, porque um diálogo aberto esconde do leitor de tela o resto da página.
 - `prefers-reduced-motion` desliga todas as animações e transições.
 - As telas funcionam a partir de 360 px de largura.
 

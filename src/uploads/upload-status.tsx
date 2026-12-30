@@ -44,7 +44,7 @@ export function UploadProgress({ upload }: { upload: Upload }) {
       <Progress
         label={`Enviando ${video.filename}`}
         value={percent}
-        offline={state === 'paused'}
+        disconnected={state === 'paused'}
       />
     </div>
   );

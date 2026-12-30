@@ -23,7 +23,7 @@ export class LiveVideos {
   private session?: AbortController;
   private online = true;
   private disconnected = false;
-  private readonly listeners = new Set<() => void>();
+  private readonly connectionListeners = new Set<() => void>();
   private readonly statusListeners = new Set<(video: Video) => void>();
   private refreshWanted = false;
   private refreshing = false;
@@ -34,9 +34,9 @@ export class LiveVideos {
   ) {}
 
   readonly subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
+    this.connectionListeners.add(listener);
     return () => {
-      this.listeners.delete(listener);
+      this.connectionListeners.delete(listener);
     };
   };
 
@@ -70,7 +70,7 @@ export class LiveVideos {
   private setDisconnected(disconnected: boolean) {
     if (disconnected === this.disconnected) return;
     this.disconnected = disconnected;
-    for (const listener of this.listeners) listener();
+    for (const listener of this.connectionListeners) listener();
   }
 
   private async follow(signal: AbortSignal) {

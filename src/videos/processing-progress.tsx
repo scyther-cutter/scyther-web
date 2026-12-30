@@ -19,7 +19,7 @@ export function ProcessingProgress({
       <Progress
         label={`${statusLabels[video.status]} ${video.filename}`}
         value={percent}
-        offline={disconnected}
+        disconnected={disconnected}
       />
     </div>
   );

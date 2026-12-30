@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { countZipEntries } from './zip.ts';
 
-const processingTime = { timeout: 60_000 };
+const whileProcessing = { timeout: 60_000 };
 
-async function signUp(page: Page) {
+async function signUpAndIn(page: Page) {
   const email = `e2e-${Date.now()}-${test.info().workerIndex}@exemplo.com`;
   const password = 'uma-senha-do-e2e';
 
@@ -31,14 +31,14 @@ const videoNamed = (page: Page, name: string) =>
 test('sign up, upload a video, follow it to the end and download the frames', async ({
   page,
 }) => {
-  await signUp(page);
+  await signUpAndIn(page);
 
   await page
     .getByLabel('Arquivos de vídeo')
     .setInputFiles(join(import.meta.dirname, 'fixtures/sample.mp4'));
 
   const video = videoNamed(page, 'sample.mp4');
-  await expect(video.getByText('Concluído')).toBeVisible(processingTime);
+  await expect(video.getByText('Concluído')).toBeVisible(whileProcessing);
   const frames = /^(\d+) frames?/.exec(
     await video.getByText(/^\d+ frames? ·/).innerText(),
   );
@@ -55,7 +55,7 @@ test('sign up, upload a video, follow it to the end and download the frames', as
 test('upload a file that is not a video and see why it failed', async ({
   page,
 }) => {
-  await signUp(page);
+  await signUpAndIn(page);
 
   await page.getByLabel('Arquivos de vídeo').setInputFiles({
     name: 'quebrado.mp4',
@@ -64,7 +64,7 @@ test('upload a file that is not a video and see why it failed', async ({
   });
 
   const video = videoNamed(page, 'quebrado.mp4');
-  await expect(video.getByText('Falhou')).toBeVisible(processingTime);
+  await expect(video.getByText('Falhou')).toBeVisible(whileProcessing);
   await expect(
     video.getByText('O arquivo enviado não é um vídeo válido.'),
   ).toBeVisible();

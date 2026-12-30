@@ -1,4 +1,9 @@
-import { waitFor, within, type RenderResult } from '@testing-library/react';
+import {
+  act,
+  waitFor,
+  within,
+  type RenderResult,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'bun:test';
 import {
@@ -7,40 +12,37 @@ import {
   signedIn,
   startFakeApi,
 } from '../../test/fake-api.ts';
-import { openApp } from '../../test/open-app.tsx';
+import { loadedApp, openApp } from '../../test/open-app.tsx';
 import {
   fakeEnvironment,
   queued,
   startUploadApi,
   videoFile,
 } from '../../test/uploads.ts';
-import { completed, processing } from '../../test/videos.ts';
+import { completed, failed, processing } from '../../test/videos.ts';
 
-const announced = (view: RenderResult) =>
-  view.getByRole('status', { name: 'Mudanças de status' }).textContent;
+const announced = (view: Pick<RenderResult, 'getByRole'>) =>
+  [...view.getByRole('status', { name: 'Avisos' }).children].map(
+    (message) => message.textContent,
+  );
+
+const named = ({ id, filename }: typeof processing) => ({ id, filename });
 
 const listOf = (video: typeof processing) => ({
   'GET /me': signedIn,
   [firstPage]: pageOfVideos([video]),
 });
 
-async function loadedApp(path = '/') {
-  const { events, transport, environment } = fakeEnvironment();
-  const { view } = openApp(path, environment);
-  await view.findAllByRole('heading', { name: 'cachoeira.mp4' });
-  return { events, transport, view };
-}
-
 test('a video that changes status is announced by name', async () => {
   const api = await startFakeApi(listOf(processing));
   const { events, view } = await loadedApp();
-  expect(announced(view)).toBe('');
+  expect(announced(view)).toEqual([]);
   api.change(listOf(completed));
 
   events.current().send('status', completed);
 
   await waitFor(() => {
-    expect(announced(view)).toBe('cachoeira.mp4: Concluído');
+    expect(announced(view).at(-1)).toBe('cachoeira.mp4: Concluído');
   });
 });
 
@@ -53,7 +55,7 @@ test('a change missed without a connection is announced when it is back', async 
   events.current().ready();
 
   await waitFor(() => {
-    expect(announced(view)).toBe('cachoeira.mp4: Concluído');
+    expect(announced(view).at(-1)).toBe('cachoeira.mp4: Concluído');
   });
 });
 
@@ -74,7 +76,7 @@ test('a video that leaves the filtered list is still announced', async () => {
   events.current().send('status', completed);
 
   await waitFor(() => {
-    expect(announced(view)).toBe('cachoeira.mp4: Concluído');
+    expect(announced(view).at(-1)).toBe('cachoeira.mp4: Concluído');
   });
 });
 
@@ -96,7 +98,7 @@ test('an upload is announced from start to queue', async () => {
   );
 
   await waitFor(() => {
-    expect(announced(view)).toBe('aula.mp4: Enviando');
+    expect(announced(view).at(-1)).toBe('aula.mp4: Enviando');
   });
   await waitFor(() => {
     expect(transport.running()).toHaveLength(2);
@@ -107,26 +109,66 @@ test('an upload is announced from start to queue', async () => {
     expect(api.sent('POST /videos/aula-mp4/complete')).toHaveLength(1);
   });
   events.current().send('status', queued('aula.mp4').body);
-  expect(announced(view)).toBe('aula.mp4: Enviando');
+  expect(announced(view).at(-1)).toBe('aula.mp4: Enviando');
   confirmation.resolve();
   await waitFor(() => {
-    expect(announced(view)).toBe('aula.mp4: Na fila');
+    expect(announced(view).at(-1)).toBe('aula.mp4: Na fila');
   });
 });
 
-test('the open details announce their own status', async () => {
+test('changes that arrive together are all announced', async () => {
+  const other = { ...processing, id: 'v2', filename: 'aula.mp4' };
   const api = await startFakeApi({
-    ...listOf(processing),
-    'GET /videos/v1': { status: 200, body: processing },
+    'GET /me': signedIn,
+    [firstPage]: pageOfVideos([processing, other]),
   });
-  const { events, view } = await loadedApp('/videos/v1');
-  const dialog = within(await view.findByRole('dialog'));
-  await dialog.findByText('Processando');
-  api.change({ 'GET /videos/v1': { status: 200, body: completed } });
+  const { events, view } = await loadedApp();
+  api.change({ [firstPage]: { status: 502 } });
 
-  events.current().send('status', completed);
+  act(() => {
+    events.current().send('status', completed);
+    events.current().send('status', { ...completed, ...named(other) });
+  });
 
   await waitFor(() => {
-    expect(dialog.getByRole('status').textContent).toBe('Concluído');
+    expect(announced(view)).toEqual([
+      'cachoeira.mp4: Concluído',
+      'aula.mp4: Concluído',
+    ]);
   });
+});
+
+test('an open dialog announces what happens behind it, and only what is new', async () => {
+  const other = { ...processing, id: 'v2', filename: 'aula.mp4' };
+  const api = await startFakeApi({
+    'GET /me': signedIn,
+    [firstPage]: pageOfVideos([processing, other]),
+    'GET /videos/v1': { status: 200, body: processing },
+  });
+  const { events, view } = await loadedApp();
+  const broken = { ...failed, ...named(other) };
+  api.change({ [firstPage]: pageOfVideos([processing, broken]) });
+  events.current().send('status', broken);
+  await waitFor(() => {
+    expect(announced(view)).toEqual(['aula.mp4: Falhou']);
+  });
+  await userEvent.click(
+    view.getByRole('link', { name: 'Ver detalhes de cachoeira.mp4' }),
+  );
+  const dialog = within(await view.findByRole('dialog'));
+  await dialog.findByText('Processando');
+  expect(announced(dialog)).toEqual([]);
+
+  api.change({ [firstPage]: pageOfVideos([processing, other]) });
+  events.current().send('status', other);
+  events.current().drop();
+
+  await waitFor(() => {
+    expect(announced(dialog)).toEqual([
+      'Sem conexão. Os vídeos voltam a se atualizar quando ela voltar.',
+      'aula.mp4: Processando',
+    ]);
+  });
+  events.current().open();
+  expect(announced(dialog).at(-1)).toBe('A conexão voltou.');
 });

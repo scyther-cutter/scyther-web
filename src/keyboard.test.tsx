@@ -68,6 +68,33 @@ test('deleting a video moves the focus to the list, because its button is gone',
   });
 });
 
+test('reprocessing from the details keeps the focus inside them', async () => {
+  const queued = { ...completed, status: 'QUEUED' };
+  const { api, view } = await completedApp();
+  await userEvent.click(
+    view.getByRole('link', { name: 'Ver detalhes de cachoeira.mp4' }),
+  );
+  const details = within(await view.findByRole('dialog'));
+  await userEvent.click(
+    await details.findByRole('button', { name: 'Reprocessar' }),
+  );
+  const question = within(
+    await view.findByRole('dialog', { name: 'Reprocessar vídeo' }),
+  );
+  api.change({
+    [firstPage]: pageOfVideos([queued]),
+    'GET /videos/v1': { status: 200, body: queued },
+    'POST /videos/v1/reprocess': { status: 200, body: queued },
+  });
+
+  await userEvent.click(question.getByRole('button', { name: 'Reprocessar' }));
+
+  await details.findByText('Na fila');
+  await waitFor(() => {
+    expect(focused()).toBe(details.getByRole('button', { name: 'Fechar' }));
+  });
+});
+
 test('Escape closes the account menu and returns the focus to its button', async () => {
   const { view } = await completedApp();
   const account = view.getByRole('button', { name: 'Conta de Ana Souza' });

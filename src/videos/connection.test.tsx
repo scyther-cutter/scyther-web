@@ -1,4 +1,4 @@
-import { fireEvent, waitFor } from '@testing-library/react';
+import { fireEvent, waitFor, type RenderResult } from '@testing-library/react';
 import { expect, test } from 'bun:test';
 import {
   firstPage,
@@ -7,26 +7,24 @@ import {
   signedOut,
   startFakeApi,
 } from '../../test/fake-api.ts';
-import { openApp } from '../../test/open-app.tsx';
-import { fakeEnvironment } from '../../test/uploads.ts';
+import { progressOf } from '../../test/live.ts';
+import { loadedApp } from '../../test/open-app.tsx';
 import { completed, processing } from '../../test/videos.ts';
 
-const strip = 'Sem conexão. Os vídeos voltam a se atualizar quando ela voltar.';
+const stripIn = (view: RenderResult) =>
+  view.queryByText(
+    'Sem conexão. Os vídeos voltam a se atualizar quando ela voltar.',
+    { ignore: '[role="status"] *' },
+  );
 
 async function liveApp() {
   const api = await startFakeApi({
     'GET /me': signedIn,
     [firstPage]: pageOfVideos([processing]),
   });
-  const { events, time, environment } = fakeEnvironment();
-  const { view } = openApp('/', environment);
-  await view.findByRole('heading', { name: 'cachoeira.mp4' });
+  const { events, time, view } = await loadedApp();
   events.current().ready();
-  events.current().send('progress', {
-    videoId: 'v1',
-    percent: 42,
-    updatedAt: '2026-12-30T12:00:00.000Z',
-  });
+  events.current().send('progress', progressOf('v1', 42));
   const bar = await view.findByRole('progressbar', {
     name: 'Processando cachoeira.mp4',
   });
@@ -35,17 +33,17 @@ async function liveApp() {
 
 test('a lost connection shows the strip and stops the bar until it is back', async () => {
   const { events, view, bar } = await liveApp();
-  expect(view.queryByText(strip)).toBeNull();
+  expect(stripIn(view)).toBeNull();
   expect(bar.getAttribute('aria-valuetext')).toBe('42%');
 
   events.current().drop();
 
-  expect(view.getByText(strip)).toBeDefined();
+  expect(stripIn(view)).not.toBeNull();
   expect(bar.getAttribute('aria-valuetext')).toBe('42%, sem conexão');
 
   events.current().open();
 
-  expect(view.queryByText(strip)).toBeNull();
+  expect(stripIn(view)).toBeNull();
   expect(bar.getAttribute('aria-valuetext')).toBe('42%');
 });
 
@@ -54,15 +52,15 @@ test('the network coming back reconnects at once and brings what was missed', as
 
   fireEvent(window, new Event('offline'));
 
-  expect(view.getByText(strip)).toBeDefined();
+  expect(stripIn(view)).not.toBeNull();
   api.change({ [firstPage]: pageOfVideos([completed]) });
 
   fireEvent(window, new Event('online'));
 
   expect(events.connections).toHaveLength(2);
-  expect(view.getByText(strip)).toBeDefined();
+  expect(stripIn(view)).not.toBeNull();
   events.current().ready();
-  expect(view.queryByText(strip)).toBeNull();
+  expect(stripIn(view)).toBeNull();
   await view.findByText(/^1\.312 frames/);
 });
 
@@ -88,7 +86,7 @@ test('an expired session takes the strip away, and the network does not reconnec
   events.current().refuse();
 
   await view.findByText('Sua sessão expirou. Entre de novo.');
-  expect(view.queryByText(strip)).toBeNull();
+  expect(stripIn(view)).toBeNull();
   fireEvent(window, new Event('offline'));
   fireEvent(window, new Event('online'));
   expect(events.connections).toHaveLength(1);
