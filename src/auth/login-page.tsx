@@ -123,7 +123,12 @@ function LoginNotice({ notice }: { notice: LoginNoticeKind }) {
 
 function submitLabel(pending: boolean, blockedFor: number) {
   if (pending) return 'Entrando';
-  return blockedFor > 0 ? `Espere ${blockedFor} s` : 'Entrar';
+  return blockedFor > 0 ? `Espere ${minutesAndSeconds(blockedFor)}` : 'Entrar';
+}
+
+function minutesAndSeconds(duration: number) {
+  const seconds = String(duration % 60).padStart(2, '0');
+  return `${Math.floor(duration / 60)}:${seconds}`;
 }
 
 function LoginError({

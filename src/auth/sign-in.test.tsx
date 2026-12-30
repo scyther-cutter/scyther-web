@@ -126,7 +126,7 @@ test('too many attempts block the button for the seconds the API asked', async (
 
   await signIn(view);
 
-  const blocked = await view.findByRole('button', { name: 'Espere 2 s' });
+  const blocked = await view.findByRole('button', { name: 'Espere 0:02' });
   expect(blocked.hasAttribute('disabled')).toBe(true);
   expect(view.getByRole('alert').textContent).toBe(
     'Tentativas demais. Espere para tentar de novo.',
@@ -135,7 +135,7 @@ test('too many attempts block the button for the seconds the API asked', async (
   await userEvent.type(view.getByLabelText('Senha'), '{Enter}');
   expect(api.sent('POST /auth/login')).toHaveLength(1);
 
-  await view.findByRole('button', { name: 'Espere 1 s' }, { timeout: 1500 });
+  await view.findByRole('button', { name: 'Espere 0:01' }, { timeout: 1500 });
   const released = await view.findByRole(
     'button',
     { name: 'Entrar' },
@@ -143,6 +143,23 @@ test('too many attempts block the button for the seconds the API asked', async (
   );
   expect(released.hasAttribute('disabled')).toBe(false);
   expect(view.queryByRole('alert')).toBeNull();
+});
+
+test('a long block is counted in minutes and seconds', async () => {
+  await startFakeApi({
+    'GET /me': signedOut,
+    'POST /auth/login': apiError(
+      429,
+      'TOO_MANY_ATTEMPTS',
+      'Muitas tentativas de login. Tente de novo mais tarde.',
+      { 'retry-after': '899' },
+    ),
+  });
+  const { view } = openApp('/login');
+
+  await signIn(view);
+
+  await view.findByRole('button', { name: 'Espere 14:59' });
 });
 
 test('a server that does not answer is not a wrong password', async () => {
