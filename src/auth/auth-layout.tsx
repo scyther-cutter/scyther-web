@@ -7,6 +7,7 @@ interface AuthLayoutProps {
   aside: ReactNode;
   title: string;
   subtitle: string;
+  children: ReactNode;
   alternative: { question: string; to: '/login' | '/register'; label: string };
 }
 
@@ -37,6 +38,7 @@ export function AuthLayout({
   aside,
   title,
   subtitle,
+  children,
   alternative,
 }: AuthLayoutProps) {
   return (
@@ -48,10 +50,12 @@ export function AuthLayout({
           <Logo className="mb-8 lg:mb-10" />
           <h1 className="text-3xl font-bold">{title}</h1>
           <p className="mt-2 text-muted">{subtitle}</p>
+          {children}
           <p className="mt-6 text-center text-sm text-muted">
             {alternative.question}{' '}
             <Link
               to={alternative.to}
+              search
               className="font-semibold text-accent underline underline-offset-4"
             >
               {alternative.label}

@@ -1,22 +1,7 @@
-import { afterEach, expect, test } from 'bun:test';
-import type { RequestListener } from 'node:http';
-import { startHttpServer } from '../../test/http-server.ts';
+import { expect, test } from 'bun:test';
+import { serve } from '../../test/serve.ts';
 import { ApiError } from './api-error.ts';
 import { api } from './client.ts';
-
-let stop: (() => void) | undefined;
-
-afterEach(() => {
-  stop?.();
-  stop = undefined;
-  window.happyDOM.setURL('http://localhost:5173');
-});
-
-async function serve(listener: RequestListener) {
-  const server = await startHttpServer(listener);
-  stop = server.stop;
-  window.happyDOM.setURL(`http://localhost:${server.port}`);
-}
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   try {
@@ -78,8 +63,8 @@ test('gives a readable error when the answer does not come from the API', async 
 });
 
 test('gives a readable error when there is no connection', async () => {
-  await serve(() => {});
-  stop?.();
+  const stop = await serve(() => {});
+  stop();
 
   expect(await rejection(api.GET('/me'))).toMatchObject({
     status: 0,

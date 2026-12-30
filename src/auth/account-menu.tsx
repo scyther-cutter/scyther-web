@@ -1,0 +1,85 @@
+import { useMutation } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
+import { ChevronDown, LogOut } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '../ui/button.tsx';
+import { Notice } from '../ui/notice.tsx';
+import { signOut } from './session.ts';
+
+interface AccountMenuProps {
+  name: string;
+  email: string;
+}
+
+export function AccountMenu({ name, email }: AccountMenuProps) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const closeFromOutside = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const closeFromKeyboard = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeFromOutside);
+    document.addEventListener('keydown', closeFromKeyboard);
+    return () => {
+      document.removeEventListener('pointerdown', closeFromOutside);
+      document.removeEventListener('keydown', closeFromKeyboard);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <Button
+        variant="ghost"
+        aria-expanded={open}
+        aria-label={`Conta de ${name}`}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        <span className="max-w-[4.5rem] truncate max-[359px]:max-w-[2.75rem] sm:max-w-[10rem]">
+          {name}
+        </span>
+        <ChevronDown size={16} />
+      </Button>
+      {open && (
+        <div className="absolute top-12 right-0 z-20 w-64 rounded-xl border border-line bg-surface p-2 shadow-lg">
+          <div className="px-3 py-2">
+            <p className="truncate font-semibold">{name}</p>
+            <p className="truncate text-sm text-muted">{email}</p>
+          </div>
+          <SignOut />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SignOut() {
+  const router = useRouter();
+  const leave = useMutation({ mutationFn: () => signOut(router) });
+
+  return (
+    <>
+      {leave.error && (
+        <Notice tone="danger">Não foi possível sair. Tente de novo.</Notice>
+      )}
+      <button
+        type="button"
+        disabled={leave.isPending}
+        className="btn w-full justify-start hover:bg-soft"
+        onClick={() => {
+          leave.mutate();
+        }}
+      >
+        <LogOut size={16} />
+        Sair
+      </button>
+    </>
+  );
+}

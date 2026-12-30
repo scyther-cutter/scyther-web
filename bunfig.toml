@@ -6,6 +6,12 @@ typeAware = true
 "@typescript-eslint/no-require-imports" = "error"
 "no-unused-vars" = "error"
 "no-console" = "error"
+"@typescript-eslint/only-throw-error" = [
+  "error",
+  { allow = [
+    { from = "package", package = "@tanstack/router-core", name = "Redirect" },
+  ] },
+]
 
 [fmt]
 singleQuote = true

@@ -1,5 +1,26 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useLocation, useRouter } from '@tanstack/react-router';
+import { useForm } from 'react-hook-form';
+import { ApiError } from '../api/api-error.ts';
+import { api } from '../api/client.ts';
 import { ScytherArt } from '../ui/brand.tsx';
+import { Button } from '../ui/button.tsx';
+import { Field, PasswordField } from '../ui/field.tsx';
+import { Notice } from '../ui/notice.tsx';
+import { credentialsSchema, type Credentials } from './account-schemas.ts';
 import { AsideCopy, AuthLayout } from './auth-layout.tsx';
+import { sessionQuery } from './session.ts';
+import { useCountdown } from './use-countdown.ts';
+
+type LoginNoticeKind = 'account-created' | 'session-expired';
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    notice?: LoginNoticeKind;
+    email?: string;
+  }
+}
 
 export function LoginPage() {
   return (
@@ -12,7 +33,114 @@ export function LoginPage() {
         to: '/register',
         label: 'Criar conta',
       }}
-    />
+    >
+      <LoginForm />
+    </AuthLayout>
+  );
+}
+
+function LoginForm() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { notice, email: knownEmail = '' } = useLocation().state;
+  const { register, handleSubmit, resetField, formState } =
+    useForm<Credentials>({
+      resolver: zodResolver(credentialsSchema),
+      defaultValues: { email: knownEmail, password: '' },
+    });
+  const { errors } = formState;
+  const [blockedFor, blockFor] = useCountdown();
+
+  const login = useMutation({
+    mutationFn: (credentials: Credentials) =>
+      api.POST('/auth/login', { body: credentials }),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
+      await router.invalidate();
+    },
+    onError: (error) => {
+      if (!(error instanceof ApiError)) return;
+      if (error.status === 401) resetField('password');
+      if (error.retryAfterSeconds) blockFor(error.retryAfterSeconds);
+    },
+  });
+
+  return (
+    <form
+      noValidate
+      className="mt-7 space-y-4"
+      onSubmit={(event) => {
+        void handleSubmit((credentials) => {
+          login.mutate(credentials);
+        })(event);
+      }}
+    >
+      {notice && login.isIdle && <LoginNotice notice={notice} />}
+      <LoginError error={login.error} blocked={blockedFor > 0} />
+      <Field
+        {...register('email')}
+        label="E-mail"
+        type="email"
+        autoComplete="email"
+        error={errors.email?.message}
+      />
+      <PasswordField
+        {...register('password')}
+        label="Senha"
+        autoComplete="current-password"
+        error={errors.password?.message}
+      />
+      <Button
+        type="submit"
+        busy={login.isPending}
+        disabled={blockedFor > 0}
+        className="min-h-12 w-full"
+      >
+        {submitLabel(login.isPending, blockedFor)}
+      </Button>
+    </form>
+  );
+}
+
+function LoginNotice({ notice }: { notice: LoginNoticeKind }) {
+  return notice === 'account-created' ? (
+    <Notice tone="ok">Conta criada. Agora entre com a sua senha.</Notice>
+  ) : (
+    <Notice tone="warn">Sua sessão expirou. Entre de novo.</Notice>
+  );
+}
+
+function submitLabel(pending: boolean, blockedFor: number) {
+  if (pending) return 'Entrando';
+  return blockedFor > 0 ? `Espere ${minutesAndSeconds(blockedFor)}` : 'Entrar';
+}
+
+function minutesAndSeconds(duration: number) {
+  const seconds = String(duration % 60).padStart(2, '0');
+  return `${Math.floor(duration / 60)}:${seconds}`;
+}
+
+function LoginError({
+  error,
+  blocked,
+}: {
+  error: Error | null;
+  blocked: boolean;
+}) {
+  if (!(error instanceof ApiError)) return null;
+  if (error.retryAfterSeconds) {
+    return (
+      blocked && (
+        <Notice tone="warn">
+          Tentativas demais. Espere para tentar de novo.
+        </Notice>
+      )
+    );
+  }
+  return (
+    <Notice tone="danger">
+      {error.status === 401 ? 'E-mail ou senha incorretos.' : error.message}
+    </Notice>
   );
 }
 

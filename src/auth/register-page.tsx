@@ -1,4 +1,14 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useForm } from 'react-hook-form';
+import { ApiError } from '../api/api-error.ts';
+import { api } from '../api/client.ts';
 import { ScytherArt } from '../ui/brand.tsx';
+import { Button } from '../ui/button.tsx';
+import { Field, PasswordField } from '../ui/field.tsx';
+import { Notice } from '../ui/notice.tsx';
+import { accountSchema, type Account } from './account-schemas.ts';
 import { AsideCopy, AuthLayout } from './auth-layout.tsx';
 
 export function RegisterPage() {
@@ -8,7 +18,101 @@ export function RegisterPage() {
       title="Criar conta"
       subtitle="Só precisamos de nome, e-mail e senha."
       alternative={{ question: 'Já tem conta?', to: '/login', label: 'Entrar' }}
-    />
+    >
+      <RegisterForm />
+    </AuthLayout>
+  );
+}
+
+function RegisterForm() {
+  const navigate = useNavigate();
+  const { register, handleSubmit, getValues, setError, formState } =
+    useForm<Account>({
+      resolver: zodResolver(accountSchema),
+      defaultValues: { name: '', email: '', password: '' },
+    });
+  const { errors } = formState;
+
+  const signUp = useMutation({
+    mutationFn: (account: Account) =>
+      api.POST('/auth/register', { body: account }),
+    onSuccess: (_, { email }) =>
+      navigate({
+        to: '/login',
+        search: true,
+        state: { notice: 'account-created', email },
+      }),
+    onError: (error, { email }) => {
+      if (isEmailTaken(error) && getValues('email') === email) {
+        setError('email', { type: 'taken' }, { shouldFocus: true });
+      }
+    },
+  });
+
+  return (
+    <form
+      noValidate
+      className="mt-7 space-y-4"
+      onSubmit={(event) => {
+        void handleSubmit((account) => {
+          signUp.mutate(account);
+        })(event);
+      }}
+    >
+      {signUp.error && !isEmailTaken(signUp.error) && (
+        <Notice tone="danger">{signUp.error.message}</Notice>
+      )}
+      <Field
+        {...register('name')}
+        label="Nome"
+        autoComplete="name"
+        error={errors.name?.message}
+      />
+      <Field
+        {...register('email')}
+        label="E-mail"
+        type="email"
+        autoComplete="email"
+        hint="Avisamos por aqui quando um vídeo ficar pronto ou falhar."
+        error={
+          errors.email?.type === 'taken' ? (
+            <EmailTaken email={getValues('email')} />
+          ) : (
+            errors.email?.message
+          )
+        }
+      />
+      <PasswordField
+        {...register('password')}
+        label="Senha"
+        autoComplete="new-password"
+        hint="De 8 a 72 caracteres."
+        error={errors.password?.message}
+      />
+      <Button type="submit" busy={signUp.isPending} className="min-h-12 w-full">
+        {signUp.isPending ? 'Criando conta' : 'Criar conta'}
+      </Button>
+    </form>
+  );
+}
+
+function isEmailTaken(error: Error) {
+  return error instanceof ApiError && error.code === 'EMAIL_TAKEN';
+}
+
+function EmailTaken({ email }: { email: string }) {
+  return (
+    <>
+      Este e-mail já está em uso.{' '}
+      <Link
+        to="/login"
+        search
+        state={{ email }}
+        className="font-semibold underline underline-offset-4"
+      >
+        Entrar com ele
+      </Link>
+    </>
   );
 }
 
