@@ -35,3 +35,8 @@ export const shortDate = (date: string) =>
     hour: '2-digit',
     minute: '2-digit',
   });
+
+export const cadence = (fps: number) =>
+  fps < 1
+    ? `1 frame a cada ${decimal(1 / fps)} s`
+    : `${decimal(Math.round(fps * 60))} frames por minuto de vídeo`;

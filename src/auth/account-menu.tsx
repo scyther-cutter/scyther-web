@@ -3,7 +3,9 @@ import { useRouter } from '@tanstack/react-router';
 import { ChevronDown, LogOut } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/button.tsx';
+import { ConfirmDialog } from '../ui/confirm-dialog.tsx';
 import { Notice } from '../ui/notice.tsx';
+import { useUploadManager } from '../uploads/use-uploads.ts';
 import { signOut } from './session.ts';
 
 interface AccountMenuProps {
@@ -62,6 +64,8 @@ export function AccountMenu({ name, email }: AccountMenuProps) {
 
 function SignOut() {
   const router = useRouter();
+  const uploads = useUploadManager();
+  const [confirming, setConfirming] = useState(false);
   const leave = useMutation({ mutationFn: () => signOut(router) });
 
   return (
@@ -74,12 +78,27 @@ function SignOut() {
         disabled={leave.isPending}
         className="btn w-full justify-start hover:bg-soft"
         onClick={() => {
-          leave.mutate();
+          if (uploads.inProgress) setConfirming(true);
+          else leave.mutate();
         }}
       >
         <LogOut size={16} />
         Sair
       </button>
+      {confirming && (
+        <ConfirmDialog
+          title="Sair"
+          text="Há vídeos sendo enviados. Se você sair agora, esses envios serão descartados."
+          action="Sair e descartar"
+          onConfirm={() => {
+            setConfirming(false);
+            leave.mutate();
+          }}
+          onClose={() => {
+            setConfirming(false);
+          }}
+        />
+      )}
     </>
   );
 }

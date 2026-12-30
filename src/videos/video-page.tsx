@@ -4,6 +4,7 @@ import { ApiError } from '../api/api-error.ts';
 import { Button } from '../ui/button.tsx';
 import { Dialog } from '../ui/dialog.tsx';
 import { Notice } from '../ui/notice.tsx';
+import { useUploads } from '../uploads/use-uploads.ts';
 import { VideoDetails } from './video-details.tsx';
 import { videoQuery } from './video-queries.ts';
 
@@ -11,6 +12,8 @@ export function VideoPage() {
   const { id } = useParams({ from: '/dashboard/videos/$id' });
   const navigate = useNavigate();
   const video = useQuery(videoQuery(id));
+  const { uploads, previews } = useUploads();
+  const upload = uploads.find((candidate) => candidate.video.id === id);
   const notFound = isNotFound(video.error);
   const close = () => void navigate({ to: '/', resetScroll: false });
 
@@ -32,7 +35,14 @@ export function VideoPage() {
           onRetry={() => void video.refetch()}
         />
       )}
-      {video.data && !notFound && <VideoDetails video={video.data} />}
+      {video.data && !notFound && (
+        <VideoDetails
+          video={video.data}
+          upload={upload}
+          preview={previews.get(id)}
+          onCancelled={close}
+        />
+      )}
     </Dialog>
   );
 }

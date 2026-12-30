@@ -1,8 +1,13 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { api } from '../api/client.ts';
-import type { VideoStatus } from './video.ts';
+import type { Video, VideoStatus } from './video.ts';
 
 const pageSize = 20;
+
+export interface VideoPage {
+  items: Video[];
+  nextCursor: string | null;
+}
 
 export const videosQuery = (status?: VideoStatus) =>
   infiniteQueryOptions({
@@ -12,7 +17,7 @@ export const videosQuery = (status?: VideoStatus) =>
         params: { query: { limit: pageSize, cursor: pageParam, status } },
         signal,
       });
-      return data!;
+      return data! satisfies VideoPage;
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: ({ nextCursor }) => nextCursor ?? undefined,
