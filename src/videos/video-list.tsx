@@ -9,6 +9,7 @@ import { UploadProgress, UploadStatus } from '../uploads/upload-status.tsx';
 import { useUploads } from '../uploads/use-uploads.ts';
 import { panel, videoRow } from './list-styles.ts';
 import { ProcessingProgress } from './processing-progress.tsx';
+import { StatusAnnouncer } from './status-announcer.tsx';
 import { StatusBadge } from './status-badge.tsx';
 import { Thumbnail } from './thumbnail.tsx';
 import { useAvailableActions } from './use-available-actions.ts';
@@ -52,6 +53,7 @@ export function VideoList({
 
   return (
     <section aria-labelledby="videos-title">
+      <StatusAnnouncer videos={videos} uploads={uploads} />
       <div className="mb-4 flex min-h-10 flex-wrap items-center justify-between gap-3">
         <h2 id="videos-title" className="text-xl font-bold">
           Seus vídeos

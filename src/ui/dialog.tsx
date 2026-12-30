@@ -18,10 +18,15 @@ export function Dialog({
   children,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<Element>(null);
   const titleId = useId();
 
   useEffect(() => {
+    opener.current ??= document.activeElement;
     if (!ref.current?.open) ref.current?.showModal();
+    return () => {
+      returnFocus(opener.current);
+    };
   }, []);
 
   return (
@@ -63,4 +68,9 @@ export function Dialog({
       </div>
     </dialog>
   );
+}
+
+function returnFocus(opener: Element | null) {
+  const target = opener?.isConnected ? opener : document.querySelector('main');
+  if (target instanceof HTMLElement) target.focus({ preventScroll: true });
 }

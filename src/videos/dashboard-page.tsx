@@ -4,6 +4,7 @@ import { AccountMenu } from '../auth/account-menu.tsx';
 import { Logo } from '../ui/brand.tsx';
 import { ThemeToggle } from '../ui/theme-toggle.tsx';
 import { UploadArea } from '../uploads/upload-area.tsx';
+import { ConnectionStrip } from './connection-strip.tsx';
 import { VideoList } from './video-list.tsx';
 import type { VideoStatus } from './video.ts';
 
@@ -14,6 +15,7 @@ export function DashboardPage() {
 
   return (
     <div className="min-h-screen w-full">
+      <ConnectionStrip />
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-5">
           <Logo />
@@ -31,7 +33,7 @@ export function DashboardPage() {
         }}
       />
 
-      <main className="mx-auto max-w-6xl px-5 py-8">
+      <main tabIndex={-1} className="mx-auto max-w-6xl px-5 py-8">
         <VideoList
           status={status}
           onStatusChange={setStatus}

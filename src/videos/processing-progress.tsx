@@ -1,4 +1,5 @@
 import { Progress } from '../ui/progress.tsx';
+import { useDisconnected } from './use-disconnected.ts';
 import { statusLabels, type Video } from './video.ts';
 
 interface ProcessingProgressProps {
@@ -10,6 +11,7 @@ export function ProcessingProgress({
   video,
   percent,
 }: ProcessingProgressProps) {
+  const disconnected = useDisconnected();
   if (percent === undefined) return null;
 
   return (
@@ -17,6 +19,7 @@ export function ProcessingProgress({
       <Progress
         label={`${statusLabels[video.status]} ${video.filename}`}
         value={percent}
+        offline={disconnected}
       />
     </div>
   );

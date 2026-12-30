@@ -40,7 +40,10 @@ export function VideoDetails({
         preview={preview}
         progress={upload?.percent ?? processingPercent}
       />
-      <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+      <div
+        role="status"
+        className="mt-4 flex flex-wrap items-center gap-3 text-sm"
+      >
         {upload ? (
           <UploadStatus upload={upload} />
         ) : (

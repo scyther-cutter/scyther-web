@@ -1,5 +1,6 @@
 import { watchUser } from '../auth/session.ts';
 import type { AppRouter } from '../router.tsx';
+import { watchNetwork } from '../watch-network.ts';
 
 export function watchVideos(router: AppRouter) {
   const { queryClient, live } = router.options.context;
@@ -9,8 +10,13 @@ export function watchVideos(router: AppRouter) {
     else live.stop();
   });
 
+  const stopWatchingNetwork = watchNetwork((online) => {
+    live.networkChanged(online);
+  });
+
   return () => {
     stopWatchingUser();
+    stopWatchingNetwork();
     live.stop();
   };
 }

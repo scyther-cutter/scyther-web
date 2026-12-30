@@ -1,10 +1,10 @@
 interface ProgressProps {
   label: string;
   value: number;
-  paused?: boolean;
+  offline?: boolean;
 }
 
-export function Progress({ label, value, paused = false }: ProgressProps) {
+export function Progress({ label, value, offline = false }: ProgressProps) {
   const percent = Math.round(value);
 
   return (
@@ -15,10 +15,11 @@ export function Progress({ label, value, paused = false }: ProgressProps) {
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
+        aria-valuetext={offline ? `${percent}%, sem conexão` : `${percent}%`}
         className="h-1.5 flex-1 overflow-hidden rounded-full bg-soft"
       >
         <div
-          className={`h-full transition-[width] duration-700 ease-linear [clip-path:polygon(0_0,100%_0,calc(100%-6px)_100%,0_100%)] ${paused ? 'bg-field-line' : 'bg-vivid'}`}
+          className={`h-full transition-[width] duration-700 ease-linear [clip-path:polygon(0_0,100%_0,calc(100%-6px)_100%,0_100%)] ${offline ? 'bg-field-line' : 'bg-vivid'}`}
           style={{ width: `${percent}%` }}
         />
       </div>

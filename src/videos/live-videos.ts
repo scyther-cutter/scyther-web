@@ -20,7 +20,11 @@ const firstWait = 1_000;
 const longestWait = 30_000;
 
 export class LiveVideos {
-  private session = new AbortController();
+  private session?: AbortController;
+  private online = true;
+  private disconnected = false;
+  private readonly listeners = new Set<() => void>();
+  private readonly statusListeners = new Set<(video: Video) => void>();
   private refreshWanted = false;
   private refreshing = false;
 
@@ -29,14 +33,44 @@ export class LiveVideos {
     private readonly environment: LiveEnvironment,
   ) {}
 
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  onStatus(listener: (video: Video) => void) {
+    this.statusListeners.add(listener);
+    return () => {
+      this.statusListeners.delete(listener);
+    };
+  }
+
+  readonly isDisconnected = () => this.disconnected;
+
   start() {
-    this.stop();
+    this.session?.abort();
     this.session = new AbortController();
-    void this.follow(this.session.signal);
+    if (this.online) void this.follow(this.session.signal);
+    else this.setDisconnected(true);
   }
 
   stop() {
-    this.session.abort();
+    this.session?.abort();
+    this.session = undefined;
+    this.setDisconnected(false);
+  }
+
+  networkChanged(online: boolean) {
+    this.online = online;
+    if (this.session) this.start();
+  }
+
+  private setDisconnected(disconnected: boolean) {
+    if (disconnected === this.disconnected) return;
+    this.disconnected = disconnected;
+    for (const listener of this.listeners) listener();
   }
 
   private async follow(signal: AbortSignal) {
@@ -62,8 +96,12 @@ export class LiveVideos {
       };
       signal.addEventListener('abort', finish);
 
-      events.addEventListener('open', onOpen);
+      events.addEventListener('open', () => {
+        this.setDisconnected(false);
+        onOpen();
+      });
       events.addEventListener('error', () => {
+        this.setDisconnected(true);
         if (events.readyState === events.CLOSED) finish();
       });
       events.addEventListener('ready', () => {
@@ -82,6 +120,7 @@ export class LiveVideos {
   private async changeStatus(video: Video, signal: AbortSignal) {
     await discardPendingAnswers(this.queryClient);
     updateVideo(this.queryClient, video);
+    for (const listener of this.statusListeners) listener(video);
     await this.refreshSoon(signal);
   }
 
