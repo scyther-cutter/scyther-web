@@ -1,18 +1,15 @@
 import { z } from 'zod';
 
-const email = z.email('Informe um e-mail válido.');
-
 export const credentialsSchema = z.object({
-  email,
+  email: z.email('Informe um e-mail válido.'),
   password: z.string().min(1, 'Informe a senha.'),
 });
 
-export const accountSchema = z.object({
+export const accountSchema = credentialsSchema.extend({
   name: z
     .string()
     .trim()
     .refine(hasCharacters(1, 100), 'Informe um nome de até 100 caracteres.'),
-  email,
   password: z
     .string()
     .refine(hasCharacters(8, 72), 'A senha precisa ter de 8 a 72 caracteres.'),
