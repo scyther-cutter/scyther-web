@@ -7,14 +7,14 @@ import { ExtractionOptions } from './extraction-options.tsx';
 import { deleteVideo, isRefusal, reprocessVideo } from './video-commands.ts';
 import type { Extraction, Video } from './video.ts';
 
-interface Refusal {
-  kind: 'refusal';
+interface Failure {
+  kind: 'failure';
   title: string;
   reason: string;
 }
 
 export type ActionDialog =
-  { kind: 'reprocess' | 'delete'; video: Video } | Refusal;
+  { kind: 'reprocess' | 'delete'; video: Video } | Failure;
 
 interface VideoActionDialogProps {
   dialog: ActionDialog;
@@ -32,7 +32,7 @@ export function VideoActionDialog({
   };
   const explain = (title: string) => (error: Error) => {
     if (!isRefusal(error)) return;
-    onChange({ kind: 'refusal', title, reason: error.message });
+    onChange({ kind: 'failure', title, reason: error.message });
   };
 
   switch (dialog.kind) {
@@ -53,20 +53,20 @@ export function VideoActionDialog({
           onClose={close}
         />
       );
-    case 'refusal':
-      return <RefusalDialog refusal={dialog} onClose={close} />;
+    case 'failure':
+      return <FailureDialog failure={dialog} onClose={close} />;
   }
 }
 
-interface RefusalDialogProps {
-  refusal: Refusal;
+interface FailureDialogProps {
+  failure: Failure;
   onClose: () => void;
 }
 
-function RefusalDialog({ refusal, onClose }: RefusalDialogProps) {
+function FailureDialog({ failure, onClose }: FailureDialogProps) {
   return (
-    <Dialog title={refusal.title} onClose={onClose}>
-      <p className="text-sm text-muted">{refusal.reason}</p>
+    <Dialog title={failure.title} onClose={onClose}>
+      <p className="text-sm text-muted">{failure.reason}</p>
       <div className="mt-6 flex justify-end">
         <Button onClick={onClose}>Entendi</Button>
       </div>
@@ -97,6 +97,7 @@ function ReprocessDialog({ video, onFailed, onClose }: ReprocessDialogProps) {
       action="Reprocessar"
       variant="primary"
       busy={reprocess.isPending}
+      locked={reprocess.isPending}
       error={reprocess.error?.message}
       onConfirm={() => {
         reprocess.mutate(undefined, {
@@ -129,7 +130,6 @@ function DeleteDialog({
   const queryClient = useQueryClient();
   const remove = useMutation({
     mutationFn: () => deleteVideo(queryClient, video.id),
-    onSuccess: onDeleted,
   });
 
   return (
@@ -138,10 +138,14 @@ function DeleteDialog({
       text={`${video.filename} e os arquivos dele serão apagados. Não dá para desfazer.`}
       action="Excluir"
       busy={remove.isPending}
+      locked={remove.isPending}
       error={remove.error?.message}
       onConfirm={() => {
         remove.mutate(undefined, {
-          onSuccess: onClose,
+          onSuccess: () => {
+            onClose();
+            onDeleted?.();
+          },
           onError: onFailed,
         });
       }}

@@ -22,9 +22,9 @@ export function VideoActions({
       {available.download && (
         <DownloadLink
           id={video.id}
-          onRefused={(reason) => {
+          onFailed={(reason) => {
             onOpenDialog({
-              kind: 'refusal',
+              kind: 'failure',
               title: 'Não deu para baixar',
               reason,
             });
@@ -60,10 +60,10 @@ export function VideoActions({
 
 interface DownloadLinkProps {
   id: string;
-  onRefused: (reason: string) => void;
+  onFailed: (reason: string) => void;
 }
 
-function DownloadLink({ id, onRefused }: DownloadLinkProps) {
+function DownloadLink({ id, onFailed }: DownloadLinkProps) {
   const queryClient = useQueryClient();
   const url = `/api/videos/${id}/download`;
   const { mutate, isPending } = useMutation({
@@ -72,7 +72,7 @@ function DownloadLink({ id, onRefused }: DownloadLinkProps) {
       startDownload(url);
     },
     onError: ({ message }) => {
-      onRefused(message);
+      onFailed(message);
     },
   });
   const Icon = isPending ? LoaderCircle : Download;

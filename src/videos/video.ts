@@ -52,10 +52,11 @@ export function statusMessage({ status, error }: Video) {
 
 export function availableActions({ status, error, expiresAt }: Video) {
   const expired = !!expiresAt && Date.parse(expiresAt) <= Date.now();
-  const sourceKept = status === 'FAILED' && error?.code !== 'SIZE_MISMATCH';
+  const finished = status === 'COMPLETED' || status === 'FAILED';
+  const sourceKept = error?.code !== 'SIZE_MISMATCH';
   return {
     download: status === 'COMPLETED' && !expired,
-    reprocess: (status === 'COMPLETED' || sourceKept) && !expired,
+    reprocess: finished && sourceKept && !expired,
     delete: status !== 'QUEUED' && status !== 'PROCESSING',
   };
 }

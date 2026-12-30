@@ -43,13 +43,13 @@ export async function deleteVideo(
   id: string,
   signal?: AbortSignal,
 ) {
-  try {
-    await refreshingWhenRefused(queryClient, () =>
-      api.DELETE('/videos/{id}', { params: { path: { id } }, signal }),
-    );
-  } catch (error) {
-    if (!hasCode(error, 'VIDEO_NOT_FOUND')) throw error;
-  }
+  await refreshingWhenRefused(queryClient, async () => {
+    try {
+      await api.DELETE('/videos/{id}', { params: { path: { id } }, signal });
+    } catch (error) {
+      if (!hasCode(error, 'VIDEO_NOT_FOUND')) throw error;
+    }
+  });
   await forgetVideo(queryClient, id);
 }
 

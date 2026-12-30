@@ -53,10 +53,11 @@ A sessão é um cookie `HttpOnly` que a API grava no login. O front não guarda 
 |---|---|
 | Baixar | `COMPLETED`, até o `expiresAt` |
 | Reprocessar | `COMPLETED` ou `FAILED`, até o `expiresAt`. Não aparece em falha por `SIZE_MISMATCH`, porque o original foi apagado |
-| Excluir | Todos, menos `QUEUED` e `PROCESSING` |
+| Excluir | Todos, menos `QUEUED`, `PROCESSING` e os envios em andamento nesta aba, que têm Cancelar |
 
 - Baixar e Reprocessar somem quando o prazo passa com a tela aberta, mesmo antes de a API marcar `EXPIRED`.
 - Quando a API recusa (404, 409 ou 410), o app mostra o motivo que ela deu e consulta os vídeos de novo. A explicação continua na tela mesmo que o vídeo saia da lista. Um 404 ao excluir conta como excluído.
+- Enquanto a API não responde, o diálogo de reprocessar ou excluir não fecha, para a resposta não se perder.
 - O download é um link para `/api/videos/:id/download`, que redireciona para o S3. Ao clicar, o app primeiro pede o link sem seguir o redirecionamento, para saber se a API recusa, e depois o abre num `iframe` oculto. Aberto direto na página, ele dispararia o aviso de saída durante um envio, e uma recusa seria salva como arquivo. O zip vai do S3 para o disco, sem passar pela memória da página.
 
 ## Envio
