@@ -7,6 +7,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:image": "bun --config=test/image/bunfig.toml test ./test/image/proxy.ts",
+    "test:e2e": "playwright test",
     "sync-api": "openapi-typescript ${API_URL:-http://localhost:3000}/docs/json -o src/api/schema.d.ts && bun fmt src/api/schema.d.ts"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

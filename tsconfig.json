@@ -16,5 +16,5 @@
     "noImplicitOverride": true,
     "types": ["bun", "vite/client"]
   },
-  "include": ["src", "test", "vite.config.ts"]
+  "include": ["src", "test", "e2e", "playwright.config.ts", "vite.config.ts"]
 }

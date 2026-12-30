@@ -86,7 +86,15 @@ Enquanto há sessão, o `LiveVideos` (`src/videos/live-videos.ts`) mantém uma c
 
 - Quando um vídeo sai de `PROCESSING`, o progresso dele é descartado. Assim, um reprocessamento não começa com a barra da execução anterior.
 - O corte só aparece nos vídeos enviados nesta aba, porque os outros não têm miniatura antes de `COMPLETED`.
+- Sem conexão, uma faixa avisa no topo do painel e as barras ficam em cinza. Vale para a rede do navegador e para a API fora do ar. Quando a rede volta, o app reconecta na hora, e o `ready` traz o que mudou nesse meio-tempo.
 - O navegador reconecta sozinho quando a rede cai, mas desiste quando a resposta não é 200, como num 502 durante um deploy. Nesse caso o app consulta `/api/me`: com 401, mostra a sessão expirada; senão, abre outra conexão depois de 1 s, dobrando a espera até 30 s.
+
+## Acessibilidade
+
+- Tudo funciona pelo teclado, com foco visível. Ao fechar um diálogo, o foco volta para o que o abriu ou, se isso saiu da tela, para a lista de vídeos.
+- O `StatusAnnouncer` (`src/videos/status-announcer.tsx`) anuncia a leitores de tela cada mudança de status com o nome do vídeo, mesmo que o filtro o tire da lista. Com o detalhe aberto, quem anuncia é a linha de status dele, porque o navegador esconde o resto da página.
+- `prefers-reduced-motion` desliga todas as animações e transições.
+- As telas funcionam a partir de 360 px de largura.
 
 ## Verificações
 
@@ -105,6 +113,20 @@ O proxy é testado na imagem real, com raiz somente leitura e uma API simulada. 
 docker build -t scyther-web:local .
 bun run test:image
 ```
+
+### E2E
+
+O Playwright roda dois cenários contra o compose completo: cadastrar, enviar, concluir e baixar; e enviar um arquivo inválido e ver a falha. Precisa do `scyther-chart`, da `scyther-api`, do `scyther-worker` e do `scyther-notification` clonados ao lado. Não roda no CI, que não tem a stack.
+
+```sh
+docker compose -f ../scyther-chart/compose.full.yaml --profile api --profile web up -d --build web worker notification
+bunx playwright install chromium --no-shell
+bun run test:e2e
+```
+
+- O front precisa estar em `http://localhost:5173`, a única origem que o S3 local libera. Outro endereço vai em `WEB_URL`, com o CORS do bucket ajustado.
+- Cada execução cria contas novas, que ficam no banco local.
+- Quando um cenário falha, o trace fica em `test-results`.
 
 ## Imagem
 
