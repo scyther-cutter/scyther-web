@@ -5,6 +5,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly retryAfterSeconds?: number,
   ) {
     super(message);
   }
@@ -20,7 +21,12 @@ export class ApiError extends Error {
   static async fromResponse(response: Response) {
     const body: unknown = await response.json().catch(() => null);
     return isErrorBody(body)
-      ? new ApiError(response.status, body.error.code, body.error.message)
+      ? new ApiError(
+          response.status,
+          body.error.code,
+          body.error.message,
+          Number(response.headers.get('retry-after')) || undefined,
+        )
       : ApiError.unavailable(response.status);
   }
 }

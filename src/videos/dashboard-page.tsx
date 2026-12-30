@@ -1,14 +1,20 @@
-import { Outlet } from '@tanstack/react-router';
+import { Outlet, useRouteContext } from '@tanstack/react-router';
+import { AccountMenu } from '../auth/account-menu.tsx';
 import { Logo, ScytherArt } from '../ui/brand.tsx';
 import { ThemeToggle } from '../ui/theme-toggle.tsx';
 
 export function DashboardPage() {
+  const { user } = useRouteContext({ from: '/dashboard' });
+
   return (
     <div className="min-h-screen w-full">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-5">
           <Logo />
-          <ThemeToggle />
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
+            <AccountMenu name={user.name} email={user.email} />
+          </div>
         </div>
       </header>
 

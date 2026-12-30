@@ -1,4 +1,13 @@
+import { useMutation } from '@tanstack/react-query';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
+import { ApiError } from '../api/api-error.ts';
+import { api } from '../api/client.ts';
 import { ScytherArt } from '../ui/brand.tsx';
+import { Button } from '../ui/button.tsx';
+import { Field, PasswordField } from '../ui/field.tsx';
+import { Notice } from '../ui/notice.tsx';
+import { emailError, nameError, passwordError } from './account-rules.ts';
 import { AsideCopy, AuthLayout } from './auth-layout.tsx';
 
 export function RegisterPage() {
@@ -8,7 +17,118 @@ export function RegisterPage() {
       title="Criar conta"
       subtitle="Só precisamos de nome, e-mail e senha."
       alternative={{ question: 'Já tem conta?', to: '/login', label: 'Entrar' }}
-    />
+    >
+      <RegisterForm />
+    </AuthLayout>
+  );
+}
+
+interface FieldErrors {
+  name?: string;
+  email?: string;
+  password?: string;
+}
+
+function RegisterForm() {
+  const navigate = useNavigate();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+
+  const register = useMutation({
+    mutationFn: () =>
+      api.POST('/auth/register', { body: { name, email, password } }),
+    onSuccess: () =>
+      navigate({
+        to: '/login',
+        search: true,
+        state: { notice: 'account-created', email },
+      }),
+  });
+  const emailTaken =
+    register.error instanceof ApiError && register.error.code === 'EMAIL_TAKEN';
+
+  const submit = () => {
+    const invalid = {
+      name: nameError(name),
+      email: emailError(email),
+      password: passwordError(password),
+    };
+    setErrors(invalid);
+    register.reset();
+    if (!invalid.name && !invalid.email && !invalid.password) register.mutate();
+  };
+
+  return (
+    <form
+      noValidate
+      className="mt-7 space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      {register.error && !emailTaken && (
+        <Notice tone="danger">{register.error.message}</Notice>
+      )}
+      <Field
+        label="Nome"
+        autoComplete="name"
+        error={errors.name}
+        value={name}
+        onChange={(event) => {
+          setName(event.target.value);
+        }}
+      />
+      <Field
+        label="E-mail"
+        type="email"
+        autoComplete="email"
+        hint="Avisamos por aqui quando um vídeo ficar pronto ou falhar."
+        error={
+          errors.email ??
+          (emailTaken ? <EmailTaken email={email} /> : undefined)
+        }
+        value={email}
+        onChange={(event) => {
+          setEmail(event.target.value);
+        }}
+      />
+      <PasswordField
+        label="Senha"
+        autoComplete="new-password"
+        hint="De 8 a 72 caracteres."
+        error={errors.password}
+        value={password}
+        onChange={(event) => {
+          setPassword(event.target.value);
+        }}
+      />
+      <Button
+        type="submit"
+        busy={register.isPending}
+        className="min-h-12 w-full"
+      >
+        {register.isPending ? 'Criando conta' : 'Criar conta'}
+      </Button>
+    </form>
+  );
+}
+
+function EmailTaken({ email }: { email: string }) {
+  return (
+    <>
+      Este e-mail já está em uso.{' '}
+      <Link
+        to="/login"
+        search
+        state={{ email }}
+        className="font-semibold underline underline-offset-4"
+      >
+        Entrar com ele
+      </Link>
+    </>
   );
 }
 

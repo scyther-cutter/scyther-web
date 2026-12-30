@@ -1,25 +1,49 @@
+import { QueryClient } from '@tanstack/react-query';
 import {
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
+  redirect,
   type RouterHistory,
 } from '@tanstack/react-router';
+import { internalPath } from './auth/internal-path.ts';
 import { LoginPage } from './auth/login-page.tsx';
 import { RegisterPage } from './auth/register-page.tsx';
+import { sessionQuery } from './auth/session.ts';
+import { ErrorPage } from './error-page.tsx';
 import { NotFoundPage } from './not-found-page.tsx';
 import { DashboardPage } from './videos/dashboard-page.tsx';
 import { VideoPage } from './videos/video-page.tsx';
 
-const rootRoute = createRootRoute({ notFoundComponent: NotFoundPage });
+interface RouterContext {
+  queryClient: QueryClient;
+}
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  notFoundComponent: NotFoundPage,
+});
+
+const guestRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'guest',
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+    redirect: internalPath(search.redirect),
+  }),
+  beforeLoad: async ({ context, search }) => {
+    if (await context.queryClient.ensureQueryData(sessionQuery)) {
+      throw redirect({ href: search.redirect ?? '/' });
+    }
+  },
+});
 
 const loginRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => guestRoute,
   path: '/login',
   component: LoginPage,
 });
 
 const registerRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => guestRoute,
   path: '/register',
   component: RegisterPage,
 });
@@ -27,6 +51,13 @@ const registerRoute = createRoute({
 const dashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'dashboard',
+  beforeLoad: async ({ context, location }) => {
+    const user = await context.queryClient.ensureQueryData(sessionQuery);
+    if (!user) {
+      throw redirect({ to: '/login', search: { redirect: location.href } });
+    }
+    return { user };
+  },
   component: DashboardPage,
 });
 
@@ -42,17 +73,27 @@ const videoRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  loginRoute,
-  registerRoute,
+  guestRoute.addChildren([loginRoute, registerRoute]),
   dashboardRoute.addChildren([homeRoute, videoRoute]),
 ]);
 
 export function createAppRouter(history?: RouterHistory) {
-  return createRouter({ routeTree, history });
+  const queryClient = new QueryClient({
+    defaultOptions: { mutations: { networkMode: 'always' } },
+  });
+
+  return createRouter({
+    routeTree,
+    history,
+    context: { queryClient },
+    defaultErrorComponent: ErrorPage,
+  });
 }
+
+export type AppRouter = ReturnType<typeof createAppRouter>;
 
 declare module '@tanstack/react-router' {
   interface Register {
-    router: ReturnType<typeof createAppRouter>;
+    router: AppRouter;
   }
 }
