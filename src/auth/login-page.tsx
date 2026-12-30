@@ -6,6 +6,7 @@ import { ApiError } from '../api/api-error.ts';
 import { api } from '../api/client.ts';
 import { ScytherArt } from '../ui/brand.tsx';
 import { Button } from '../ui/button.tsx';
+import { duration } from '../ui/duration.ts';
 import { Field, PasswordField } from '../ui/field.tsx';
 import { Notice } from '../ui/notice.tsx';
 import { credentialsSchema, type Credentials } from './account-schemas.ts';
@@ -112,12 +113,7 @@ function LoginNotice({ notice }: { notice: LoginNoticeKind }) {
 
 function submitLabel(pending: boolean, blockedFor: number) {
   if (pending) return 'Entrando';
-  return blockedFor > 0 ? `Espere ${minutesAndSeconds(blockedFor)}` : 'Entrar';
-}
-
-function minutesAndSeconds(duration: number) {
-  const seconds = String(duration % 60).padStart(2, '0');
-  return `${Math.floor(duration / 60)}:${seconds}`;
+  return blockedFor > 0 ? `Espere ${duration(blockedFor)}` : 'Entrar';
 }
 
 function LoginError({

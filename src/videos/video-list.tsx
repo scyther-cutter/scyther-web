@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Button } from '../ui/button.tsx';
 import { Notice } from '../ui/notice.tsx';
+import { panel, videoRow } from './list-styles.ts';
 import { StatusBadge } from './status-badge.tsx';
 import { Thumbnail } from './thumbnail.tsx';
 import {
@@ -46,7 +47,7 @@ export function VideoList() {
         />
       )}
       {videos.length > 0 && (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+        <ul className={`divide-y divide-line overflow-hidden ${panel}`}>
           {videos.map((video) => (
             <VideoItem key={video.id} video={video} />
           ))}
@@ -117,7 +118,7 @@ function VideoItem({ video }: { video: Video }) {
   const { filename, status } = video;
 
   return (
-    <li className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 p-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
+    <li className={videoRow}>
       <Link
         to="/videos/$id"
         resetScroll={false}

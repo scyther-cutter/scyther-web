@@ -1,9 +1,8 @@
 import { Film, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '../ui/button.tsx';
+import { panel, videoRow } from './list-styles.ts';
 import { statusLabels, type VideoStatus } from './video.ts';
-
-const panel = 'rounded-2xl border border-line bg-surface';
 
 export function LoadingVideos() {
   return (
@@ -13,10 +12,7 @@ export function LoadingVideos() {
       className={`divide-y divide-line overflow-hidden ${panel}`}
     >
       {['w-3/5', 'w-2/5', 'w-1/2', 'w-1/3'].map((width) => (
-        <div
-          key={width}
-          className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-4 p-4 sm:grid-cols-[10rem_minmax(0,1fr)]"
-        >
+        <div key={width} className={videoRow}>
           <span className="skeleton aspect-video rounded-lg" />
           <span className="space-y-2.5">
             <span className={`skeleton block h-4 rounded ${width}`} />

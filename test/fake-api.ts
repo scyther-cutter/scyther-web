@@ -30,13 +30,15 @@ export const signedOut = apiError(
   'Sessão inválida ou expirada.',
 );
 
-export const videoPage = (
+export const firstPage = 'GET /videos?limit=20';
+
+export const pageOfVideos = (
   items: unknown[],
   nextCursor: string | null = null,
 ): FakeResponse => ({ status: 200, body: { items, nextCursor } });
 
 export async function startFakeApi(initial: Routes) {
-  const routes: Routes = { 'GET /videos?limit=20': videoPage([]), ...initial };
+  const routes: Routes = { [firstPage]: pageOfVideos([]), ...initial };
   const requests: { route: string; body: unknown }[] = [];
 
   const respond = async (

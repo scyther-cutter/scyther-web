@@ -1,5 +1,5 @@
 import { afterEach, expect, setSystemTime, test } from 'bun:test';
-import { duration, expiresIn, fileSize } from './format.ts';
+import { expiresIn, fileSize } from './format.ts';
 
 afterEach(() => {
   setSystemTime();
@@ -17,16 +17,6 @@ test.each([
   setSystemTime(new Date('2026-12-12T12:00:00.000Z'));
 
   expect(expiresIn(at)).toBe(text);
-});
-
-test.each([
-  [0, '0:00'],
-  [59.9, '0:59'],
-  [312.4, '5:12'],
-  [3600, '1:00:00'],
-  [11_045, '3:04:05'],
-])('%d seconds read as %s', (seconds, text) => {
-  expect(duration(seconds)).toBe(text);
 });
 
 test.each([

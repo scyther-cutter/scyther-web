@@ -5,10 +5,11 @@ import {
   apiError,
   signedIn,
   startFakeApi,
-  videoPage,
+  pageOfVideos,
+  firstPage,
 } from '../../test/fake-api.ts';
 import { openApp } from '../../test/open-app.tsx';
-import { completed, failed, uploaded } from '../../test/videos.ts';
+import { completed, failed, processing } from '../../test/videos.ts';
 
 const detail = (video: unknown) => ({ status: 200, body: video });
 
@@ -52,7 +53,7 @@ test('opens a video that is not on the loaded pages', async () => {
 test('opens from the list, and closing goes back to it', async () => {
   await startFakeApi({
     'GET /me': signedIn,
-    'GET /videos?limit=20': videoPage([failed]),
+    [firstPage]: pageOfVideos([failed]),
     'GET /videos/v1': detail(failed),
   });
   const { view, href } = openApp('/');
@@ -78,7 +79,7 @@ test('opens from the list, and closing goes back to it', async () => {
 test('opening and closing a video keeps the place in the list', async () => {
   await startFakeApi({
     'GET /me': signedIn,
-    'GET /videos?limit=20': videoPage([failed]),
+    [firstPage]: pageOfVideos([failed]),
     'GET /videos/v1': detail(failed),
   });
   const { view, href } = openApp('/');
@@ -102,7 +103,7 @@ test('shows how far the processing went', async () => {
   await startFakeApi({
     'GET /me': signedIn,
     'GET /videos/v1': detail({
-      ...uploaded,
+      ...processing,
       progress: { percent: 68, updatedAt: '2026-12-12T12:01:00.000Z' },
     }),
   });
@@ -146,7 +147,7 @@ test('offers to try again when the video does not load', async () => {
     'Não foi possível falar com o servidor. Tente de novo.',
   );
 
-  api.change({ 'GET /videos/v1': detail(uploaded) });
+  api.change({ 'GET /videos/v1': detail(processing) });
   await userEvent.click(
     within(dialog).getByRole('button', { name: 'Tentar de novo' }),
   );

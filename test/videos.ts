@@ -1,6 +1,6 @@
 import type { Video } from '../src/videos/video.ts';
 
-export const uploaded: Video = {
+export const processing: Video = {
   id: 'v1',
   filename: 'cachoeira.mp4',
   contentType: 'video/mp4',
@@ -15,7 +15,7 @@ const daysFromNow = (days: number) =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
 
 export const completed: Video = {
-  ...uploaded,
+  ...processing,
   status: 'COMPLETED',
   expiresAt: daysFromNow(6),
   frameCount: 1312,
@@ -24,7 +24,7 @@ export const completed: Video = {
 };
 
 export const failed: Video = {
-  ...uploaded,
+  ...processing,
   status: 'FAILED',
   expiresAt: daysFromNow(6),
   error: {

@@ -44,10 +44,10 @@ A sessão é um cookie `HttpOnly` que a API grava no login. O front não guarda 
 
 ## Vídeos
 
-- O painel lista os vídeos em páginas de 20, com "Carregar mais" e filtro por status. O detalhe em `/videos/:id` abre sobre o painel e consulta o vídeo pelo `id`, porque o do link pode não estar nas páginas carregadas.
+- O painel lista os vídeos em páginas de 20, com "Carregar mais" e filtro por status. O detalhe em `/videos/:id` abre sobre o painel e consulta o vídeo pelo `id`, porque o do link pode não estar nas páginas carregadas. Um `id` malformado, que a API recusa com 422, também aparece como "Vídeo não encontrado".
 - Um vídeo em `PENDING_UPLOAD` aparece como "Envio interrompido", nunca como "Enviando", porque nenhuma aba transmite arquivos ainda.
 - A miniatura vem de `/api/videos/:id/thumbnail` só em `COMPLETED`. Nos outros status, ou se ela não carregar, aparece um ícone.
-- As consultas não são repetidas sozinhas quando falham: a tela mostra o erro com "Tentar de novo".
+- As consultas não são repetidas sozinhas quando falham: a tela mostra o erro com "Tentar de novo". Quando a rede volta, elas são refeitas.
 
 ## Verificações
 

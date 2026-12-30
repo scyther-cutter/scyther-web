@@ -1,6 +1,6 @@
 import { Clock, Film, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
-import { duration } from './format.ts';
+import { duration } from '../ui/duration.ts';
 import type { Video, VideoStatus } from './video.ts';
 
 const icons: Partial<Record<VideoStatus, LucideIcon>> = {

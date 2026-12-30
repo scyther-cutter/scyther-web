@@ -1,5 +1,6 @@
+import { duration } from '../ui/duration.ts';
 import { Progress } from '../ui/progress.tsx';
-import { decimal, duration, fileSize, shortDate } from './format.ts';
+import { decimal, fileSize, shortDate } from './format.ts';
 import { StatusBadge } from './status-badge.tsx';
 import { Thumbnail } from './thumbnail.tsx';
 import { statusLabels, statusMessage, type VideoDetail } from './video.ts';
