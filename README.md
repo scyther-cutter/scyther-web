@@ -1,19 +1,39 @@
 # scyther-web
 
-SPA do Scyther: cadastro, login, upload de vídeos, progresso em tempo real e download (React, Vite, TypeScript e TanStack Query).
+SPA do Scyther: cadastro, login, upload de vídeos, progresso em tempo real e download (React, Vite, TypeScript, TanStack Router e Query, Tailwind).
 
-O design está na seção 5.9 do [design](https://github.com/scyther-cutter/scyther-docs/blob/main/docs/superpowers/specs/2026-11-18-scyther-hackathon-design.md).
+Por enquanto, o repositório tem a base das telas: tema, componentes, rotas, cliente da API e o proxy `/api`. Os formulários, a lista e o envio vêm nas próximas fatias.
+
+O design está em [2026-12-29-scyther-web-design.md](https://github.com/scyther-cutter/scyther-docs/blob/main/docs/superpowers/specs/2026-12-29-scyther-web-design.md).
 
 ## Desenvolvimento
 
-Requer Bun 1.5 ou mais novo.
+Requer Bun 1.5 ou mais novo e a API no ar (`docker compose up --build api` no `scyther-api`).
 
 ```sh
 bun install
 bun run dev
 ```
 
-O app sobe em `http://localhost:5173`. O Vite repassa `/auth`, `/me`, `/videos`, `/docs` e `/health` para a API em `http://localhost:3000` (mude com `API_URL`).
+O app sobe em `http://localhost:5173`. A API é `http://localhost:3000`; mude com `API_URL`.
+
+## Prefixo `/api`
+
+As rotas do front e da API colidem em `/videos`. O navegador chama a API em `/api/...`, e quem serve o front remove o prefixo e repassa: o Vite no desenvolvimento e o nginx na imagem. As rotas da API não mudam.
+
+Só `/api/auth`, `/api/me` e `/api/videos` são repassados. Qualquer outro caminho sob `/api` responde 404, para `/metrics` e `/ready` não ficarem públicos.
+
+## Cliente da API
+
+`src/api/client.ts` é tipado pelo OpenAPI da API. Uma resposta de erro vira uma exceção `ApiError`, com `status`, `code` e `message`. Sem conexão ou com um erro que não veio da API, como um 502 do nginx, o `code` é `UNAVAILABLE`.
+
+Quando a API mudar, regenere `src/api/schema.d.ts` com ela no ar:
+
+```sh
+bun run sync-api
+```
+
+O CI não confere se o arquivo está em dia, porque precisaria da API.
 
 ## Verificações
 
@@ -26,8 +46,25 @@ bun test
 
 Lint, formatação e checagem de tipos são os embutidos no Bun, configurados no `bunfig.toml`.
 
+O proxy é testado na imagem real, com raiz somente leitura e uma API simulada. Precisa de Docker:
+
+```sh
+docker build -t scyther-web:local .
+bun run test:image
+```
+
 ## Imagem
 
-nginx sem root na porta 8080, servindo os arquivos estáticos.
+nginx sem root na porta 8080, servindo os arquivos estáticos e repassando `/api`.
 
-A imagem não faz proxy para a API: o navegador chama caminhos relativos e o ingress separa o que é da API. Por isso as telas não podem usar rotas que começam com um dos caminhos acima.
+- `API_URL` é obrigatória: o endereço da API sem barra no fim, como `http://api:3000`. Sem ela, o nginx não sobe.
+- A configuração é o template `default.conf.template`, preenchido na subida em `/etc/nginx/conf.d`. Com raiz somente leitura, esse diretório e o `/tmp` precisam de um volume gravável.
+- O nginx resolve o nome da API só ao subir. Se o endereço IP dela mudar, reinicie o contêiner. No Kubernetes isso não acontece, porque o IP do Service é fixo.
+- O `X-Forwarded-For` do ingress é repassado como veio, porque a API lê o último endereço para o limite de tentativas do login. Sem o header, vai o IP da conexão.
+- Os buffers do proxy são de 16 KB porque a URL assinada do download leva o nome do vídeo e pode passar dos 4 KB do padrão.
+
+## Créditos
+
+Scyther e Pokémon são marcas da Nintendo, Creatures Inc. e GAME FREAK inc. A arte em `src/assets` (`scyther.png` e o recorte `logo.png`) é a oficial do personagem e pertence a esses detentores. Este é um projeto acadêmico, sem fins comerciais e sem vínculo com eles.
+
+As fontes Sora e Inter são distribuídas sob a SIL Open Font License 1.1.

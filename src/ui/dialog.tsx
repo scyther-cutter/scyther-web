@@ -1,0 +1,55 @@
+import { X } from 'lucide-react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { Button } from './button.tsx';
+
+interface DialogProps {
+  title: string;
+  wide?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function Dialog({ title, wide, onClose, children }: DialogProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!ref.current?.open) ref.current?.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onMouseDown={(event) => {
+        if (event.target === ref.current) ref.current.close();
+      }}
+      className={`m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-line bg-surface text-text backdrop:bg-black/60 ${
+        wide
+          ? 'w-[min(40rem,calc(100%-2rem))]'
+          : 'w-[min(29rem,calc(100%-2rem))]'
+      }`}
+    >
+      <div className="p-6">
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <h2
+            id={titleId}
+            className="min-w-0 pt-1.5 text-lg font-bold wrap-break-word"
+          >
+            {title}
+          </h2>
+          <Button
+            variant="icon"
+            className="-mr-2 shrink-0"
+            aria-label="Fechar"
+            onClick={() => ref.current?.close()}
+          >
+            <X size={18} />
+          </Button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
