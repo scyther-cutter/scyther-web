@@ -55,7 +55,7 @@ O navegador manda o arquivo em partes direto ao S3. Quem cuida disso é o `Uploa
 
 - São aceitos arquivos de vídeo de até 2 GB. Quando o navegador não informa o tipo, como em muitos `.mkv`, ele é deduzido da extensão.
 - Dois vídeos transmitem por vez, com três partes cada, o que dá as seis conexões por host do HTTP/1.1.
-- Uma parte que falha tem três novas tentativas, com espera de 1, 5 e 15 s. Depois disso aparece "Tentar de novo", que só manda as partes que faltam. A criação do vídeo não é repetida sozinha, porque poderia criar dois.
+- Uma parte que falha tem três novas tentativas, com espera de 1, 5 e 15 s. Depois disso aparece "Tentar de novo", que só manda as partes que faltam. A criação do vídeo não é repetida sozinha, porque poderia criar dois. A exceção é a rede cair no meio dela: o envio retoma quando a rede volta, e, se a API já tinha criado o vídeo, sobra um "Envio interrompido".
 - Sem rede, o envio pausa, e as falhas causadas pela queda não contam como tentativa.
 - As URLs das partes valem 15 min. Faltando menos de 1 min, ou se o S3 responder 403, o app pede URLs novas para as partes que faltam. Um 404 do S3 significa que o upload acabou, e o arquivo precisa ser enviado de novo.
 - Antes de cada chamada à API, o gerenciador consulta `/api/me`. Se a sessão venceu, ele espera o login, enquanto as partes seguem para o S3. Se a sessão é de outra pessoa, mesmo que ela tenha entrado em outra aba, os envios são descartados sem chamar a API.

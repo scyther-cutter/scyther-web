@@ -7,14 +7,12 @@ import {
   refreshVideos,
   rememberVideo,
 } from '../videos/video-cache.ts';
-import type { FrameFormat } from '../videos/video.ts';
+import type { Extraction } from '../videos/video.ts';
 
-export interface NewVideo {
+export interface NewVideo extends Extraction {
   filename: string;
   sizeBytes: number;
   contentType: string;
-  fps: number;
-  frameFormat: FrameFormat;
 }
 
 export interface SignedParts {
@@ -34,9 +32,9 @@ export class UploadGateway {
     return confirmSession(this.queryClient);
   }
 
-  async create(video: NewVideo) {
+  async create(video: NewVideo, signal: AbortSignal) {
     const { data } = await api.POST('/videos', { body: video });
-    rememberVideo(this.queryClient, data!.video);
+    if (!signal.aborted) rememberVideo(this.queryClient, data!.video);
     return { video: data!.video, signed: signedParts(data!.upload) };
   }
 

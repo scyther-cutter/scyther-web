@@ -935,3 +935,80 @@ test.each(['Escolher vídeos', 'Enviar o primeiro vídeo'])(
     expect(opened).toHaveBeenCalledTimes(1);
   },
 );
+
+test('a late answer about who is signed in does not bring back who left', async () => {
+  const late = Promise.withResolvers<void>();
+  const api = await startUploadApi({
+    'POST /auth/logout': { status: 204 },
+    'POST /auth/login': loggedIn,
+  });
+  const { transport, environment } = fakeEnvironment();
+  const { view } = openApp('/', environment);
+  await drop(view, transport, ['aula.mp4']);
+  api.change({ 'GET /me': { ...signedIn, after: late.promise } });
+  const asked = api.sent('GET /me').length;
+  transport.put('aula.mp4/1').finish();
+  transport.put('aula.mp4/2').finish();
+  await waitFor(() => {
+    expect(api.sent('GET /me')).toHaveLength(asked + 1);
+  });
+  await askToSignOut(view);
+  await userEvent.click(
+    await view.findByRole('button', { name: 'Sair e descartar' }),
+  );
+  api.change({ 'GET /me': { status: 200, body: bia } });
+  await signIn(view);
+  await drop(view, transport, ['da-bia.mp4']);
+
+  late.resolve();
+  await act(() => Bun.sleep(30));
+
+  expect(view.getByRole('button', { name: 'Conta de Bia Lima' })).toBeDefined();
+  expect(transport.running()).toEqual(['da-bia.mp4/1', 'da-bia.mp4/2']);
+});
+
+test('a video created after its owner left does not reach the next person', async () => {
+  const creation = Promise.withResolvers<void>();
+  const api = await startUploadApi({
+    'POST /videos': (body) => ({
+      ...createdVideo(body),
+      after: creation.promise,
+    }),
+    'POST /auth/logout': { status: 204 },
+    'POST /auth/login': loggedIn,
+  });
+  const { environment } = fakeEnvironment();
+  const { view } = openApp('/', environment);
+  await dropFiles(view, [videoFile('aula.mp4')]);
+  await waitFor(() => {
+    expect(api.sent('POST /videos')).toHaveLength(1);
+  });
+  await askToSignOut(view);
+  await userEvent.click(
+    await view.findByRole('button', { name: 'Sair e descartar' }),
+  );
+  api.change({ 'GET /me': { status: 200, body: bia } });
+  await signIn(view);
+  await view.findByText('Nada para cortar ainda');
+
+  creation.resolve();
+  await act(() => Bun.sleep(30));
+
+  expect(view.queryByText('aula.mp4')).toBeNull();
+});
+
+test('a failed cancellation does not make an expired upload retryable', async () => {
+  await startUploadApi({ 'DELETE /videos/aula-mp4': { status: 502 } });
+  const { transport, environment } = fakeEnvironment();
+  const { view } = openApp('/', environment);
+  await drop(view, transport, ['aula.mp4']);
+  transport.put('aula.mp4/1').fail(404);
+  const row = await rowOf(view, 'aula.mp4');
+  await row.findByText('Falha no envio');
+
+  const dialog = await cancel(view, 'aula.mp4');
+  await within(dialog).findByRole('alert');
+
+  expect(row.getByText(/Envie o vídeo de novo/)).toBeDefined();
+  expect(row.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
+});

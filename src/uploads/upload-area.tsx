@@ -2,10 +2,8 @@ import { Upload } from 'lucide-react';
 import { useState, type DragEvent, type RefObject } from 'react';
 import { ScytherArt } from '../ui/brand.tsx';
 import { Button } from '../ui/button.tsx';
-import {
-  ExtractionOptions,
-  type Extraction,
-} from '../videos/extraction-options.tsx';
+import { ExtractionOptions } from '../videos/extraction-options.tsx';
+import type { Extraction } from '../videos/video.ts';
 import { useUploadManager } from './use-uploads.ts';
 import { checkFiles } from './video-file.ts';
 

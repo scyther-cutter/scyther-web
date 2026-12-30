@@ -26,34 +26,46 @@ interface PreviewProps {
 }
 
 function Preview({ image, progress }: PreviewProps) {
-  const cut = progress !== undefined && progress * 1.2 - 10;
+  const cutting = progress !== undefined;
 
   return (
     <span className="relative block aspect-video w-full overflow-hidden rounded-lg bg-band">
       <img
         src={image}
         alt=""
-        className={`size-full object-cover ${cut === false ? '' : 'opacity-50 grayscale'}`}
+        className={`size-full object-cover ${cutting ? 'opacity-50 grayscale' : ''}`}
       />
-      {cut !== false && (
-        <>
-          <img
-            src={image}
-            alt=""
-            className="absolute inset-0 size-full object-cover transition-[clip-path] duration-700 ease-linear"
-            style={{
-              clipPath: `polygon(0% 0%, ${cut + 10}% 0%, ${cut - 10}% 100%, 0% 100%)`,
-            }}
-          />
-          <span
-            className="absolute inset-0 bg-blade transition-[clip-path] duration-700 ease-linear"
-            style={{
-              clipPath: `polygon(${cut + 10}% 0%, ${cut + 12.5}% 0%, ${cut - 9}% 100%, ${cut - 10}% 100%)`,
-            }}
-          />
-        </>
-      )}
+      {cutting && <Cut image={image} progress={progress} />}
     </span>
+  );
+}
+
+const slant = 20;
+const bladeWidth = 2.5;
+const layer =
+  'absolute inset-0 size-full transition-[clip-path] duration-700 ease-linear';
+
+function Cut({ image, progress }: Required<PreviewProps>) {
+  const top = (progress / 100) * (100 + slant);
+  const bottom = top - slant;
+
+  return (
+    <>
+      <img
+        src={image}
+        alt=""
+        className={`object-cover ${layer}`}
+        style={{
+          clipPath: `polygon(0% 0%, ${top}% 0%, ${bottom}% 100%, 0% 100%)`,
+        }}
+      />
+      <span
+        className={`bg-blade ${layer}`}
+        style={{
+          clipPath: `polygon(${top}% 0%, ${top + bladeWidth}% 0%, ${bottom + 1}% 100%, ${bottom}% 100%)`,
+        }}
+      />
+    </>
   );
 }
 

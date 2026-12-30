@@ -6,6 +6,11 @@ export interface UploadFailure {
   message: string;
 }
 
+export const interrupted: UploadFailure = {
+  retryable: true,
+  message: 'O envio parou no meio. Tente de novo para continuar.',
+};
+
 export const isUnauthorized = (error: unknown) =>
   error instanceof ApiError && error.status === 401;
 
@@ -18,12 +23,7 @@ const isUploadGone = (error: unknown) =>
   error instanceof TransferError && error.status === 404;
 
 export function failureOf(error: unknown): UploadFailure {
-  if (!isPermanent(error)) {
-    return {
-      retryable: true,
-      message: 'O envio parou no meio. Tente de novo para continuar.',
-    };
-  }
+  if (!isPermanent(error)) return interrupted;
   return {
     retryable: false,
     message:

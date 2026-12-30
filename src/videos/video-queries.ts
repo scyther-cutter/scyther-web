@@ -1,4 +1,8 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { api } from '../api/client.ts';
 import type { Video, VideoStatus } from './video.ts';
 
@@ -9,9 +13,17 @@ export interface VideoPage {
   nextCursor: string | null;
 }
 
+const listKey = ['videos', 'list'] as const;
+
+export const cachedStatuses = (queryClient: QueryClient) =>
+  queryClient
+    .getQueryCache()
+    .findAll({ queryKey: listKey })
+    .map(({ queryKey }) => queryKey[listKey.length] as VideoStatus | undefined);
+
 export const videosQuery = (status?: VideoStatus) =>
   infiniteQueryOptions({
-    queryKey: ['videos', 'list', status],
+    queryKey: [...listKey, status],
     queryFn: async ({ pageParam, signal }) => {
       const { data } = await api.GET('/videos', {
         params: { query: { limit: pageSize, cursor: pageParam, status } },

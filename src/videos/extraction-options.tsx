@@ -1,12 +1,7 @@
 import { Minus, Plus } from 'lucide-react';
 import { Button } from '../ui/button.tsx';
 import { cadence, decimal } from './format.ts';
-import type { FrameFormat } from './video.ts';
-
-export interface Extraction {
-  fps: number;
-  frameFormat: FrameFormat;
-}
+import type { Extraction, FrameFormat } from './video.ts';
 
 const slowest = 0.1;
 const fastest = 5;

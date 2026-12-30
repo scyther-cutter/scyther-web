@@ -1,12 +1,12 @@
 import { ApiError } from '../api/api-error.ts';
-import type { Extraction } from '../videos/extraction-options.tsx';
-import type { Video } from '../videos/video.ts';
+import type { Extraction, Video } from '../videos/video.ts';
 import { Gate } from './gate.ts';
 import { Multipart } from './multipart.ts';
 import { TransferError, type PutPart } from './put-part.ts';
 import { Slots } from './slots.ts';
 import {
   failureOf,
+  interrupted,
   isPermanent,
   isUnauthorized,
   type UploadFailure,
@@ -60,6 +60,7 @@ interface Item {
 const simultaneousUploads = 2;
 const simultaneousParts = 3;
 const retryWaits = [1_000, 5_000, 15_000];
+const noRetries: number[] = [];
 const renewalMargin = 60_000;
 
 export class UploadManager {
@@ -130,6 +131,7 @@ export class UploadManager {
     const item = this.items.find((candidate) => candidate.key === key);
     if (!item) return;
 
+    const earlierFailure = item.failure;
     item.controller.abort();
     item.controller = new AbortController();
     const { signal } = item.controller;
@@ -140,15 +142,12 @@ export class UploadManager {
         await this.asOwner(
           signal,
           (scope) => this.gateway.remove(item.video.id, scope),
-          [],
+          noRetries,
         );
       }
     } catch (error) {
       if (signal.aborted) return;
-      this.fail(item, {
-        retryable: true,
-        message: 'Não deu para cancelar o envio.',
-      });
+      this.fail(item, earlierFailure ?? interrupted);
       throw error;
     }
     this.drop(item);
@@ -205,19 +204,26 @@ export class UploadManager {
   private async create(item: Item, signal: AbortSignal) {
     const { filename, sizeBytes, contentType, fps, frameFormat } = item.video;
 
-    const creation = this.asOwner(signal, async () => {
-      const askedAt = this.environment.clock.now();
-      const { video, signed } = await this.gateway.create({
-        filename,
-        sizeBytes: Number(sizeBytes),
-        contentType,
-        fps,
-        frameFormat,
-      });
-      item.video = video;
-      item.multipart = new Multipart(item.file, signed, askedAt);
-      return item.multipart;
-    }, []);
+    const creation = this.asOwner(
+      signal,
+      async () => {
+        const askedAt = this.environment.clock.now();
+        const { video, signed } = await this.gateway.create(
+          {
+            filename,
+            sizeBytes: Number(sizeBytes),
+            contentType,
+            fps,
+            frameFormat,
+          },
+          signal,
+        );
+        item.video = video;
+        item.multipart = new Multipart(item.file, signed, askedAt);
+        return item.multipart;
+      },
+      noRetries,
+    );
     item.creation = creation.then(
       () => undefined,
       () => undefined,
@@ -303,7 +309,7 @@ export class UploadManager {
         );
         multipart.sign(signed, askedAt);
       },
-      [],
+      noRetries,
     ).finally(() => {
       item.renewal = undefined;
     });

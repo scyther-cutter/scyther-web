@@ -25,10 +25,12 @@ export const sessionQuery = queryOptions({
 });
 
 export async function confirmSession(queryClient: QueryClient) {
+  const cached = () => queryClient.getQueryData(sessionQuery.queryKey);
+  const known = cached();
   const user = await currentUser();
-  const known = queryClient.getQueryData(sessionQuery.queryKey);
-  if (user && user.id !== known?.id) replaceSession(queryClient, user);
-  return user?.id;
+  if (!user || cached() !== known) return undefined;
+  if (user.id !== known?.id) replaceSession(queryClient, user);
+  return user.id;
 }
 
 export function watchUser(
