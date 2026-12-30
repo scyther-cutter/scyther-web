@@ -11,7 +11,13 @@ import { panel, videoRow } from './list-styles.ts';
 import { ProcessingProgress } from './processing-progress.tsx';
 import { StatusBadge } from './status-badge.tsx';
 import { Thumbnail } from './thumbnail.tsx';
+import { useAvailableActions } from './use-available-actions.ts';
 import { useProcessingPercent } from './use-processing-percent.ts';
+import {
+  VideoActionDialog,
+  type ActionDialog,
+} from './video-action-dialog.tsx';
+import { VideoActions } from './video-actions.tsx';
 import {
   LoadingVideos,
   NoVideos,
@@ -38,6 +44,7 @@ export function VideoList({
 }: VideoListProps) {
   const { uploads, previews } = useUploads();
   const list = useInfiniteQuery(videosQuery(status));
+  const [dialog, setDialog] = useState<ActionDialog>();
   const videos = list.data?.pages.flatMap((page) => page.items) ?? [];
   const rows = status
     ? withoutUploads(videos, uploads)
@@ -74,6 +81,7 @@ export function VideoList({
               video={video}
               upload={upload}
               preview={upload?.preview ?? previews.get(video.id)}
+              onOpenDialog={setDialog}
             />
           ))}
         </ul>
@@ -87,6 +95,7 @@ export function VideoList({
           onLoad={() => void list.fetchNextPage()}
         />
       )}
+      {dialog && <VideoActionDialog dialog={dialog} onChange={setDialog} />}
     </section>
   );
 }
@@ -181,11 +190,13 @@ function LoadMore({ loadedPages, fetching, failed, onLoad }: LoadMoreProps) {
 
 interface VideoItemProps extends Row {
   preview: string | undefined;
+  onOpenDialog: (dialog: ActionDialog) => void;
 }
 
-function VideoItem({ video, upload, preview }: VideoItemProps) {
+function VideoItem({ video, upload, preview, onOpenDialog }: VideoItemProps) {
   const { filename, status } = video;
   const processingPercent = useProcessingPercent(video);
+  const available = useAvailableActions(video);
   const thumbnail = (
     <Thumbnail
       video={video}
@@ -233,11 +244,17 @@ function VideoItem({ video, upload, preview }: VideoItemProps) {
           <ProcessingProgress video={video} percent={processingPercent} />
         )}
       </div>
-      {upload && (
-        <div className="col-span-2 flex justify-end gap-1 empty:hidden lg:col-span-1">
+      <div className="col-span-2 flex flex-wrap justify-end gap-1 empty:hidden lg:col-span-1">
+        {upload ? (
           <UploadActions upload={upload} />
-        </div>
-      )}
+        ) : (
+          <VideoActions
+            video={video}
+            available={available}
+            onOpenDialog={onOpenDialog}
+          />
+        )}
+      </div>
     </li>
   );
 }

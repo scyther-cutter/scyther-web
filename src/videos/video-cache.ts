@@ -2,6 +2,7 @@ import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import {
   cachedStatuses,
   detailKey,
+  listKey,
   progressKey,
   progressQuery,
   videoQuery,
@@ -38,10 +39,12 @@ export function updateVideo(queryClient: QueryClient, video: Video) {
   if (video.status !== 'PROCESSING') forgetProgress(queryClient, video.id);
 }
 
-export function forgetVideo(queryClient: QueryClient, id: string) {
+export async function forgetVideo(queryClient: QueryClient, id: string) {
+  await queryClient.cancelQueries({ queryKey: listKey });
   changeLists(queryClient, (list) =>
     mapItems(list, (items) => items.filter((item) => item.id !== id)),
   );
+  void queryClient.invalidateQueries({ queryKey: listKey });
 }
 
 export function rememberProgress(

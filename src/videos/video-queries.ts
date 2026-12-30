@@ -14,7 +14,7 @@ export interface VideoPage {
   nextCursor: string | null;
 }
 
-const listKey = ['videos', 'list'] as const;
+export const listKey = ['videos', 'list'] as const;
 export const detailKey = ['videos', 'detail'] as const;
 export const progressKey = ['progress'] as const;
 

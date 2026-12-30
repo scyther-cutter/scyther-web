@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { duration } from '../ui/duration.ts';
 import { UploadActions } from '../uploads/upload-actions.tsx';
 import type { Upload } from '../uploads/upload-manager.ts';
@@ -6,23 +7,31 @@ import { decimal, fileSize, shortDate } from './format.ts';
 import { ProcessingProgress } from './processing-progress.tsx';
 import { StatusBadge } from './status-badge.tsx';
 import { Thumbnail } from './thumbnail.tsx';
+import { useAvailableActions } from './use-available-actions.ts';
 import { useProcessingPercent } from './use-processing-percent.ts';
+import {
+  VideoActionDialog,
+  type ActionDialog,
+} from './video-action-dialog.tsx';
+import { VideoActions } from './video-actions.tsx';
 import { statusMessage, type VideoDetail } from './video.ts';
 
 interface VideoDetailsProps {
   video: VideoDetail;
   upload?: Upload;
   preview?: string;
-  onCancelled: () => void;
+  onRemoved: () => void;
 }
 
 export function VideoDetails({
   video,
   upload,
   preview,
-  onCancelled,
+  onRemoved,
 }: VideoDetailsProps) {
   const processingPercent = useProcessingPercent(video);
+  const available = useAvailableActions(video);
+  const [dialog, setDialog] = useState<ActionDialog>();
 
   return (
     <>
@@ -51,10 +60,23 @@ export function VideoDetails({
           </div>
         ))}
       </dl>
-      {upload && (
-        <div className="mt-6 flex flex-wrap justify-end gap-1 empty:hidden">
-          <UploadActions upload={upload} onCancelled={onCancelled} />
-        </div>
+      <div className="mt-6 flex flex-wrap justify-end gap-1 empty:hidden">
+        {upload ? (
+          <UploadActions upload={upload} onCancelled={onRemoved} />
+        ) : (
+          <VideoActions
+            video={video}
+            available={available}
+            onOpenDialog={setDialog}
+          />
+        )}
+      </div>
+      {dialog && (
+        <VideoActionDialog
+          dialog={dialog}
+          onChange={setDialog}
+          onDeleted={onRemoved}
+        />
       )}
     </>
   );
