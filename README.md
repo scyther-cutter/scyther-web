@@ -2,7 +2,7 @@
 
 SPA do Scyther: cadastro, login, upload de vídeos, progresso em tempo real e download (React, Vite, TypeScript, TanStack Router e Query, React Hook Form, Zod, Tailwind).
 
-Por enquanto, dá para criar conta, entrar e sair. A lista e o envio de vídeos vêm nas próximas fatias.
+Por enquanto, dá para criar conta, entrar, sair e ver os vídeos com o estado de cada um. O envio, o progresso ao vivo e as ações (baixar, reprocessar e excluir) vêm nas próximas fatias.
 
 O design está em [2026-12-29-scyther-web-design.md](https://github.com/scyther-cutter/scyther-docs/blob/main/docs/superpowers/specs/2026-12-29-scyther-web-design.md).
 
@@ -41,6 +41,13 @@ A sessão é um cookie `HttpOnly` que a API grava no login. O front não guarda 
 
 - As telas do painel exigem sessão. Sem ela, o endereço vai para `/login?redirect=<caminho>`, e o login volta para lá. Só caminhos internos são aceitos no `redirect`.
 - Um 401 em qualquer chamada feita com a sessão aberta limpa os dados em cache e mostra o login com "Sua sessão expirou", sem recarregar a página. Quem faz isso é o `watchSessionExpiry` (`src/auth/session.ts`), que observa o cliente da API e por isso cobre também chamadas fora do TanStack Query. Um 401 atrasado de uma sessão anterior é ignorado.
+
+## Vídeos
+
+- O painel lista os vídeos em páginas de 20, com "Carregar mais" e filtro por status. O detalhe em `/videos/:id` abre sobre o painel e consulta o vídeo pelo `id`, porque o do link pode não estar nas páginas carregadas. Um `id` malformado, que a API recusa com 422, também aparece como "Vídeo não encontrado".
+- Um vídeo em `PENDING_UPLOAD` aparece como "Envio interrompido", nunca como "Enviando", porque nenhuma aba transmite arquivos ainda.
+- A miniatura vem de `/api/videos/:id/thumbnail` só em `COMPLETED`. Nos outros status, ou se ela não carregar, aparece um ícone.
+- As consultas não são repetidas sozinhas quando falham: a tela mostra o erro com "Tentar de novo". Quando a rede volta, elas são refeitas.
 
 ## Verificações
 

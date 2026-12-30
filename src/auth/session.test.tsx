@@ -7,8 +7,11 @@ import {
   signedIn,
   signedOut,
   startFakeApi,
+  pageOfVideos,
+  firstPage,
 } from '../../test/fake-api.ts';
 import { openApp } from '../../test/open-app.tsx';
+import { processing } from '../../test/videos.ts';
 import { api as client } from '../api/client.ts';
 
 async function openAccountMenu(view: RenderResult) {
@@ -19,14 +22,24 @@ async function openAccountMenu(view: RenderResult) {
   return button;
 }
 
+async function signIn(view: RenderResult) {
+  await userEvent.type(
+    await view.findByRole('textbox', { name: 'E-mail' }),
+    'ana@exemplo.com',
+  );
+  await userEvent.type(view.getByLabelText('Senha'), 'uma-senha');
+  await userEvent.click(view.getByRole('button', { name: 'Entrar' }));
+}
+
 test('a 401 on a protected page says the session expired and keeps the way back', async () => {
   const api = await startFakeApi({
     'GET /me': signedIn,
     'GET /videos': signedOut,
+    'GET /videos/42': { status: 200, body: processing },
     'POST /auth/login': loggedIn,
   });
   const { view, href } = openApp('/videos/42');
-  await view.findByRole('dialog', { name: 'Detalhes do vídeo' });
+  await view.findByRole('dialog', { name: 'cachoeira.mp4' });
 
   await act(() =>
     Promise.allSettled([client.GET('/videos'), client.GET('/videos')]),
@@ -38,16 +51,26 @@ test('a 401 on a protected page says the session expired and keeps the way back'
   );
   expect(href()).toBe('/login?redirect=%2Fvideos%2F42');
 
-  await userEvent.type(
-    view.getByRole('textbox', { name: 'E-mail' }),
-    'ana@exemplo.com',
-  );
-  await userEvent.type(view.getByLabelText('Senha'), 'uma-senha');
-  await userEvent.click(view.getByRole('button', { name: 'Entrar' }));
+  await signIn(view);
 
-  await view.findByRole('dialog', { name: 'Detalhes do vídeo' });
+  await view.findByRole('dialog', { name: 'cachoeira.mp4' });
   expect(href()).toBe('/videos/42');
   expect(api.sent('GET /me')).toHaveLength(2);
+});
+
+test('a list that answers 401 ends the session, and signing in loads it', async () => {
+  const api = await startFakeApi({
+    'GET /me': signedIn,
+    [firstPage]: signedOut,
+    'POST /auth/login': loggedIn,
+  });
+  const { view } = openApp('/');
+
+  await view.findByText('Sua sessão expirou. Entre de novo.');
+  api.change({ [firstPage]: pageOfVideos([processing]) });
+  await signIn(view);
+
+  await view.findByRole('heading', { name: 'cachoeira.mp4' });
 });
 
 test('a late 401 of the previous session does not end the new one', async () => {
@@ -62,12 +85,7 @@ test('a late 401 of the previous session does not end the new one', async () => 
   await view.findByText('Seus vídeos');
   const slow = client.GET('/videos/{id}', { params: { path: { id: '42' } } });
   await act(() => Promise.allSettled([client.GET('/videos')]));
-  await userEvent.type(
-    await view.findByRole('textbox', { name: 'E-mail' }),
-    'ana@exemplo.com',
-  );
-  await userEvent.type(view.getByLabelText('Senha'), 'uma-senha');
-  await userEvent.click(view.getByRole('button', { name: 'Entrar' }));
+  await signIn(view);
   await view.findByText('Seus vídeos');
 
   late.resolve();

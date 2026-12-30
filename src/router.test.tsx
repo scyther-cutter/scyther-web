@@ -1,4 +1,3 @@
-import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'bun:test';
 import { signedIn, signedOut, startFakeApi } from '../test/fake-api.ts';
@@ -28,23 +27,6 @@ test('goes from sign in to sign up and back', async () => {
   await userEvent.click(view.getByRole('link', { name: 'Entrar' }));
   await view.findByRole('heading', { level: 1, name: 'Entrar' });
   expect(href()).toBe('/login');
-});
-
-test('/videos/:id opens the video over the dashboard, and closing goes back to it', async () => {
-  await startFakeApi({ 'GET /me': signedIn });
-  const { view, href } = openApp('/videos/42');
-
-  expect(
-    await view.findByRole('dialog', { name: 'Detalhes do vídeo' }),
-  ).toBeDefined();
-  expect(view.getByText('Seus vídeos')).toBeDefined();
-
-  await userEvent.click(view.getByRole('button', { name: 'Fechar' }));
-
-  await waitFor(() => {
-    expect(href()).toBe('/');
-  });
-  expect(view.queryByRole('dialog')).toBeNull();
 });
 
 test('an unknown address leads back to the dashboard', async () => {

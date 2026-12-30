@@ -79,7 +79,14 @@ const routeTree = rootRoute.addChildren([
 
 export function createAppRouter(history?: RouterHistory) {
   const queryClient = new QueryClient({
-    defaultOptions: { mutations: { networkMode: 'always' } },
+    defaultOptions: {
+      queries: {
+        retry: false,
+        networkMode: 'always',
+        refetchOnReconnect: true,
+      },
+      mutations: { networkMode: 'always' },
+    },
   });
 
   return createRouter({
