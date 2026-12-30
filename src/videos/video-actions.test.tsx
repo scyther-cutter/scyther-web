@@ -14,6 +14,7 @@ import {
   startFakeApi,
 } from '../../test/fake-api.ts';
 import { openApp } from '../../test/open-app.tsx';
+import { fakeEnvironment } from '../../test/uploads.ts';
 import {
   completed,
   failed,
@@ -44,9 +45,10 @@ async function openWith(video: Video, routes: Routes = {}) {
     'GET /videos/v1': { status: 200, body: video },
     ...routes,
   });
-  const { view, href } = openApp('/');
+  const { events, environment } = fakeEnvironment();
+  const { view, href } = openApp('/', environment);
   await view.findByRole('heading', { name: 'cachoeira.mp4' });
-  return { api, view, href };
+  return { api, view, href, events };
 }
 
 async function openReprocess(view: RenderResult) {
@@ -421,4 +423,33 @@ test('details of a video already deleted elsewhere close after deleting', async 
     expect(href()).toBe('/');
   });
   expect(view.queryByRole('dialog')).toBeNull();
+});
+
+test('a list asked before the deletion does not bring the video back', async () => {
+  const { api, view, events } = await openWith(completed, {
+    [deleteRoute]: { status: 204 },
+  });
+  const oldList = Promise.withResolvers<void>();
+  api.change({
+    [firstPage]: { ...pageOfVideos([completed]), after: oldList.promise },
+  });
+  const asked = api.sent(firstPage).length;
+  events.current().ready();
+  await waitFor(() => {
+    expect(api.sent(firstPage)).toHaveLength(asked + 1);
+  });
+  api.change({
+    [firstPage]: {
+      ...pageOfVideos([]),
+      after: new Promise(() => undefined),
+    },
+  });
+
+  const dialog = await askToDelete(view);
+  await userEvent.click(dialog.getByRole('button', { name: 'Excluir' }));
+  await view.findByText('Nada para cortar ainda');
+  oldList.resolve();
+  await Bun.sleep(50);
+
+  expect(view.queryByRole('heading', { name: 'cachoeira.mp4' })).toBeNull();
 });
