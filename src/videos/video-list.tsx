@@ -1,8 +1,11 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
 import { Button } from '../ui/button.tsx';
 import { Notice } from '../ui/notice.tsx';
+import type { Upload } from '../uploads/upload-manager.ts';
+import { UploadActions } from '../uploads/upload-actions.tsx';
+import { UploadProgress, UploadStatus } from '../uploads/upload-status.tsx';
+import { useUploads } from '../uploads/use-uploads.ts';
 import { panel, videoRow } from './list-styles.ts';
 import { StatusBadge } from './status-badge.tsx';
 import { Thumbnail } from './thumbnail.tsx';
@@ -19,10 +22,23 @@ import {
   type VideoStatus,
 } from './video.ts';
 
-export function VideoList() {
-  const [status, setStatus] = useState<VideoStatus>();
+interface VideoListProps {
+  status: VideoStatus | undefined;
+  onStatusChange: (status: VideoStatus | undefined) => void;
+  onPickFiles: () => void;
+}
+
+export function VideoList({
+  status,
+  onStatusChange,
+  onPickFiles,
+}: VideoListProps) {
+  const { uploads, previews } = useUploads();
   const list = useInfiniteQuery(videosQuery(status));
   const videos = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const rows = status
+    ? withoutUploads(videos, uploads)
+    : withUploads(videos, uploads);
 
   return (
     <section aria-labelledby="videos-title">
@@ -30,26 +46,32 @@ export function VideoList() {
         <h2 id="videos-title" className="text-xl font-bold">
           Seus vídeos
         </h2>
-        {(status || videos.length > 0) && (
-          <StatusFilter value={status} onChange={setStatus} />
+        {(status || rows.length > 0) && (
+          <StatusFilter value={status} onChange={onStatusChange} />
         )}
       </div>
       {list.isPending && <LoadingVideos />}
       {list.isLoadingError && (
         <VideosUnavailable onRetry={() => void list.refetch()} />
       )}
-      {list.data && videos.length === 0 && (
+      {list.data && rows.length === 0 && (
         <NoVideos
           status={status}
           onShowAll={() => {
-            setStatus(undefined);
+            onStatusChange(undefined);
           }}
+          onPickFiles={onPickFiles}
         />
       )}
-      {videos.length > 0 && (
+      {rows.length > 0 && (
         <ul className={`divide-y divide-line overflow-hidden ${panel}`}>
-          {videos.map((video) => (
-            <VideoItem key={video.id} video={video} />
+          {rows.map(({ video, upload }) => (
+            <VideoItem
+              key={upload ? `upload-${upload.key}` : video.id}
+              video={video}
+              upload={upload}
+              preview={upload?.preview ?? previews.get(video.id)}
+            />
           ))}
         </ul>
       )}
@@ -62,6 +84,29 @@ export function VideoList() {
       )}
     </section>
   );
+}
+
+interface Row {
+  video: Video;
+  upload?: Upload;
+}
+
+function withUploads(videos: Video[], uploads: Upload[]): Row[] {
+  const listed = new Set(videos.map(({ id }) => id));
+  const uploadOf = new Map(uploads.map((upload) => [upload.video.id, upload]));
+  return [
+    ...uploads
+      .filter(({ video }) => !listed.has(video.id))
+      .map((upload) => ({ video: upload.video, upload })),
+    ...videos.map((video) => ({ video, upload: uploadOf.get(video.id) })),
+  ];
+}
+
+function withoutUploads(videos: Video[], uploads: Upload[]): Row[] {
+  const uploading = new Set(uploads.map(({ video }) => video.id));
+  return videos
+    .filter(({ id }) => !uploading.has(id))
+    .map((video) => ({ video }));
 }
 
 interface StatusFilterProps {
@@ -114,33 +159,56 @@ function LoadMore({ loading, failed, onLoad }: LoadMoreProps) {
   );
 }
 
-function VideoItem({ video }: { video: Video }) {
+interface VideoItemProps extends Row {
+  preview: string | undefined;
+}
+
+function VideoItem({ video, upload, preview }: VideoItemProps) {
   const { filename, status } = video;
+  const thumbnail = (
+    <Thumbnail video={video} preview={preview} progress={upload?.percent} />
+  );
 
   return (
     <li className={videoRow}>
-      <Link
-        to="/videos/$id"
-        resetScroll={false}
-        params={{ id: video.id }}
-        aria-label={`Ver detalhes de ${filename}`}
-        className="rounded-lg"
-      >
-        <Thumbnail video={video} />
-      </Link>
+      {upload?.created === false ? (
+        thumbnail
+      ) : (
+        <Link
+          to="/videos/$id"
+          resetScroll={false}
+          params={{ id: video.id }}
+          aria-label={`Ver detalhes de ${filename}`}
+          className="rounded-lg"
+        >
+          {thumbnail}
+        </Link>
+      )}
       <div className="min-w-0">
         <h3 className="truncate font-semibold" title={filename}>
           {filename}
         </h3>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
-          <StatusBadge status={status} />
-          <span
-            className={`tabular-nums ${status === 'FAILED' ? 'text-danger' : 'text-muted'}`}
-          >
-            {videoSummary(video)}
-          </span>
+          {upload ? (
+            <UploadStatus upload={upload} />
+          ) : (
+            <>
+              <StatusBadge status={status} />
+              <span
+                className={`tabular-nums ${status === 'FAILED' ? 'text-danger' : 'text-muted'}`}
+              >
+                {videoSummary(video)}
+              </span>
+            </>
+          )}
         </div>
+        {upload && <UploadProgress upload={upload} />}
       </div>
+      {upload && (
+        <div className="col-span-2 flex justify-end gap-1 empty:hidden lg:col-span-1">
+          <UploadActions upload={upload} />
+        </div>
+      )}
     </li>
   );
 }

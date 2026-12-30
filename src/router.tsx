@@ -12,11 +12,18 @@ import { RegisterPage } from './auth/register-page.tsx';
 import { sessionQuery } from './auth/session.ts';
 import { ErrorPage } from './error-page.tsx';
 import { NotFoundPage } from './not-found-page.tsx';
+import { browserEnvironment } from './uploads/browser-environment.ts';
+import { UploadGateway } from './uploads/upload-gateway.ts';
+import {
+  UploadManager,
+  type UploadEnvironment,
+} from './uploads/upload-manager.ts';
 import { DashboardPage } from './videos/dashboard-page.tsx';
 import { VideoPage } from './videos/video-page.tsx';
 
 interface RouterContext {
   queryClient: QueryClient;
+  uploads: UploadManager;
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -77,7 +84,10 @@ const routeTree = rootRoute.addChildren([
   dashboardRoute.addChildren([homeRoute, videoRoute]),
 ]);
 
-export function createAppRouter(history?: RouterHistory) {
+export function createAppRouter(
+  history?: RouterHistory,
+  environment: UploadEnvironment = browserEnvironment,
+) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -89,10 +99,15 @@ export function createAppRouter(history?: RouterHistory) {
     },
   });
 
+  const uploads = new UploadManager(
+    new UploadGateway(queryClient),
+    environment,
+  );
+
   return createRouter({
     routeTree,
     history,
-    context: { queryClient },
+    context: { queryClient, uploads },
     defaultErrorComponent: ErrorPage,
   });
 }

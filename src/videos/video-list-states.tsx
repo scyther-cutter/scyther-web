@@ -1,4 +1,4 @@
-import { Film, TriangleAlert } from 'lucide-react';
+import { Film, TriangleAlert, Upload } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '../ui/button.tsx';
 import { panel, videoRow } from './list-styles.ts';
@@ -39,9 +39,10 @@ export function VideosUnavailable({ onRetry }: { onRetry: () => void }) {
 interface NoVideosProps {
   status: VideoStatus | undefined;
   onShowAll: () => void;
+  onPickFiles: () => void;
 }
 
-export function NoVideos({ status, onShowAll }: NoVideosProps) {
+export function NoVideos({ status, onShowAll, onPickFiles }: NoVideosProps) {
   if (status) {
     return (
       <Message
@@ -59,6 +60,12 @@ export function NoVideos({ status, onShowAll }: NoVideosProps) {
       icon={<Film className="text-muted" size={32} />}
       title="Nada para cortar ainda"
       text="Seu primeiro vídeo aparece aqui assim que o envio começar."
+      action={
+        <Button variant="ghost" onClick={onPickFiles}>
+          <Upload size={16} />
+          Enviar o primeiro vídeo
+        </Button>
+      }
     />
   );
 }

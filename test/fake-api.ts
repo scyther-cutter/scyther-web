@@ -8,7 +8,9 @@ interface FakeResponse {
   after?: Promise<void>;
 }
 
-type Routes = Record<string, FakeResponse>;
+type Route = FakeResponse | ((body: unknown) => FakeResponse);
+
+type Routes = Record<string, Route>;
 
 export const ana = { id: 'u1', name: 'Ana Souza', email: 'ana@exemplo.com' };
 
@@ -49,9 +51,12 @@ export async function startFakeApi(initial: Routes) {
     for await (const chunk of request) text += String(chunk);
 
     const route = `${request.method} ${request.url?.replace(/^\/api/, '')}`;
-    requests.push({ route, body: text ? JSON.parse(text) : undefined });
+    const sentBody: unknown = text ? JSON.parse(text) : undefined;
+    requests.push({ route, body: sentBody });
 
-    const { status, body, headers, after } = routes[route] ?? { status: 404 };
+    const answer = routes[route] ?? { status: 404 };
+    const { status, body, headers, after } =
+      typeof answer === 'function' ? answer(sentBody) : answer;
     await after;
     response.writeHead(status, {
       'content-type': 'application/json',
@@ -68,5 +73,6 @@ export async function startFakeApi(initial: Routes) {
     change: (next: Routes) => Object.assign(routes, next),
     sent: (route: string) =>
       requests.filter((request) => request.route === route),
+    routes: () => requests.map((request) => request.route),
   };
 }

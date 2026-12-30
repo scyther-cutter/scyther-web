@@ -2,7 +2,7 @@
 
 SPA do Scyther: cadastro, login, upload de vídeos, progresso em tempo real e download (React, Vite, TypeScript, TanStack Router e Query, React Hook Form, Zod, Tailwind).
 
-Por enquanto, dá para criar conta, entrar, sair e ver os vídeos com o estado de cada um. O envio, o progresso ao vivo e as ações (baixar, reprocessar e excluir) vêm nas próximas fatias.
+Por enquanto, dá para criar conta, entrar, sair, enviar vídeos e ver o estado de cada um. O progresso ao vivo do processamento e as ações (baixar, reprocessar e excluir) vêm nas próximas fatias.
 
 O design está em [2026-12-29-scyther-web-design.md](https://github.com/scyther-cutter/scyther-docs/blob/main/docs/superpowers/specs/2026-12-29-scyther-web-design.md).
 
@@ -45,9 +45,23 @@ A sessão é um cookie `HttpOnly` que a API grava no login. O front não guarda 
 ## Vídeos
 
 - O painel lista os vídeos em páginas de 20, com "Carregar mais" e filtro por status. O detalhe em `/videos/:id` abre sobre o painel e consulta o vídeo pelo `id`, porque o do link pode não estar nas páginas carregadas. Um `id` malformado, que a API recusa com 422, também aparece como "Vídeo não encontrado".
-- Um vídeo em `PENDING_UPLOAD` aparece como "Envio interrompido", nunca como "Enviando", porque nenhuma aba transmite arquivos ainda.
-- A miniatura vem de `/api/videos/:id/thumbnail` só em `COMPLETED`. Nos outros status, ou se ela não carregar, aparece um ícone.
+- Um vídeo em `PENDING_UPLOAD` que esta aba não transmite aparece como "Envio interrompido", nunca como "Enviando". O filtro "Envio interrompido" também deixa de fora os envios em andamento.
+- A miniatura vem de `/api/videos/:id/thumbnail` só em `COMPLETED`. Antes disso, os vídeos enviados nesta aba mostram um quadro tirado pelo navegador, e os demais mostram um ícone.
 - As consultas não são repetidas sozinhas quando falham: a tela mostra o erro com "Tentar de novo". Quando a rede volta, elas são refeitas.
+
+## Envio
+
+O navegador manda o arquivo em partes direto ao S3. Quem cuida disso é o `UploadManager` (`src/uploads/upload-manager.ts`), que vive no contexto do router, fora das telas, e por isso sobrevive à troca de rota e à tela de login.
+
+- São aceitos arquivos de vídeo de até 2 GB. Quando o navegador não informa o tipo, como em muitos `.mkv`, ele é deduzido da extensão.
+- Dois vídeos transmitem por vez, com três partes cada, o que dá as seis conexões por host do HTTP/1.1.
+- Uma parte que falha tem três novas tentativas, com espera de 1, 5 e 15 s. Depois disso aparece "Tentar de novo", que só manda as partes que faltam. A criação do vídeo não é repetida sozinha, porque poderia criar dois. A exceção é a rede cair no meio dela: o envio retoma quando a rede volta, e, se a API já tinha criado o vídeo, sobra um "Envio interrompido".
+- Sem rede, o envio pausa, e as falhas causadas pela queda não contam como tentativa.
+- As URLs das partes valem 15 min. Faltando menos de 1 min, ou se o S3 responder 403, o app pede URLs novas para as partes que faltam. Um 404 do S3 significa que o upload acabou, e o arquivo precisa ser enviado de novo.
+- Antes de cada chamada à API, o gerenciador consulta `/api/me`. Se a sessão venceu, ele espera o login, enquanto as partes seguem para o S3. Se a sessão é de outra pessoa, mesmo que ela tenha entrado em outra aba, os envios são descartados sem chamar a API.
+- Sair da conta descarta os envios sem excluir os vídeos: eles aparecem como "Envio interrompido" até a API marcá-los como `ABANDONED`.
+
+O S3 precisa liberar `PUT` para a origem do front e expor o `ETag` no CORS. O ambiente local libera só `http://localhost:5173`.
 
 ## Verificações
 

@@ -9,6 +9,13 @@ export type VideoDetail =
 
 export type VideoStatus = Video['status'];
 
+export type FrameFormat = Video['frameFormat'];
+
+export interface Extraction {
+  fps: number;
+  frameFormat: FrameFormat;
+}
+
 export const statusLabels: Record<VideoStatus, string> = {
   PENDING_UPLOAD: 'Envio interrompido',
   QUEUED: 'Na fila',
@@ -44,7 +51,7 @@ export function videoSummary(video: Video) {
   );
 }
 
-const sourceSummary = ({ sizeBytes, fps, frameFormat }: Video) =>
+export const sourceSummary = ({ sizeBytes, fps, frameFormat }: Video) =>
   `${fileSize(sizeBytes)} · ${decimal(fps)} FPS · ${frameFormat}`;
 
 function resultSummary({ frameCount, zipSizeBytes, expiresAt }: Video) {
