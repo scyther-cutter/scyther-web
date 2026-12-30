@@ -17,14 +17,11 @@ import type {
 
 type VideoPages = InfiniteData<VideoPage, string | undefined>;
 
+const videosKey = { queryKey: ['videos'] };
+
 export function rememberVideo(queryClient: QueryClient, video: Video) {
   updateVideo(queryClient, video);
-  for (const status of cachedStatuses(queryClient)) {
-    queryClient.setQueryData(
-      videosQuery(status).queryKey,
-      (list) => list && withVideo(list, video, status),
-    );
-  }
+  changeLists(queryClient, (list, status) => withVideo(list, video, status));
 }
 
 export function updateVideo(queryClient: QueryClient, video: Video) {
@@ -32,29 +29,19 @@ export function updateVideo(queryClient: QueryClient, video: Video) {
     videoQuery(video.id).queryKey,
     (known) => known && { ...known, ...video },
   );
-  for (const status of cachedStatuses(queryClient)) {
+  changeLists(queryClient, (list, status) => {
     const kept = matches(video, status) ? [video] : [];
-    queryClient.setQueryData(
-      videosQuery(status).queryKey,
-      (list) =>
-        list &&
-        mapItems(list, (items) =>
-          items.flatMap((item) => (item.id === video.id ? kept : [item])),
-        ),
+    return mapItems(list, (items) =>
+      items.flatMap((item) => (item.id === video.id ? kept : [item])),
     );
-  }
+  });
   if (video.status !== 'PROCESSING') forgetProgress(queryClient, video.id);
 }
 
 export function forgetVideo(queryClient: QueryClient, id: string) {
-  for (const status of cachedStatuses(queryClient)) {
-    queryClient.setQueryData(
-      videosQuery(status).queryKey,
-      (list) =>
-        list &&
-        mapItems(list, (items) => items.filter((item) => item.id !== id)),
-    );
-  }
+  changeLists(queryClient, (list) =>
+    mapItems(list, (items) => items.filter((item) => item.id !== id)),
+  );
 }
 
 export function rememberProgress(
@@ -78,10 +65,24 @@ export function forgetProgress(queryClient: QueryClient, videoId?: string) {
   );
 }
 
+export const discardPendingAnswers = (queryClient: QueryClient) =>
+  queryClient.cancelQueries(videosKey);
+
 export async function refreshVideos(queryClient: QueryClient) {
-  const videos = { queryKey: ['videos'] };
-  await queryClient.cancelQueries(videos);
-  await queryClient.invalidateQueries(videos);
+  await discardPendingAnswers(queryClient);
+  await queryClient.invalidateQueries(videosKey);
+}
+
+function changeLists(
+  queryClient: QueryClient,
+  change: (list: VideoPages, status: VideoStatus | undefined) => VideoPages,
+) {
+  for (const status of cachedStatuses(queryClient)) {
+    queryClient.setQueryData(
+      videosQuery(status).queryKey,
+      (list) => list && change(list, status),
+    );
+  }
 }
 
 function freshStatus(queryClient: QueryClient, id: string) {

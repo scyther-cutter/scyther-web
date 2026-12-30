@@ -35,6 +35,21 @@ const processingBar = { name: 'Processando cachoeira.mp4' };
 const percentOf = (view: Pick<RenderResult, 'queryByRole'>) =>
   view.queryByRole('progressbar', processingBar)?.getAttribute('aria-valuenow');
 
+const loadedApp = async (path = '/') => {
+  const { events, time, environment } = fakeEnvironment();
+  const { view, href } = openApp(path, environment);
+  await view.findAllByRole('heading', { name: 'cachoeira.mp4' });
+  return { events, time, view, href };
+};
+
+async function signOut(view: RenderResult) {
+  await userEvent.click(
+    view.getByRole('button', { name: 'Conta de Ana Souza' }),
+  );
+  await userEvent.click(view.getByRole('button', { name: 'Sair' }));
+  await view.findByRole('heading', { level: 1, name: 'Entrar' });
+}
+
 test('the progress moves the bar without asking the API again', async () => {
   const api = await startFakeApi({
     'GET /me': signedIn,
@@ -59,13 +74,6 @@ test('the progress moves the bar without asking the API again', async () => {
   });
   expect(api.routes()).toHaveLength(requests);
 });
-
-const loadedApp = async (path = '/') => {
-  const { events, time, environment } = fakeEnvironment();
-  const { view, href } = openApp(path, environment);
-  await view.findAllByRole('heading', { name: 'cachoeira.mp4' });
-  return { events, time, view, href };
-};
 
 test('a new status changes the video right away and then reloads the list', async () => {
   const api = await startFakeApi({
@@ -156,6 +164,55 @@ test('a burst of status changes reloads the list once a second', async () => {
   await time.advance(1_000);
   expect(time.sleeping()).toEqual([]);
   expect(api.sent(firstPage)).toHaveLength(listed + 2);
+});
+
+test('an answer older than the last status does not undo it', async () => {
+  const older = Promise.withResolvers<void>();
+  const api = await startFakeApi({
+    'GET /me': signedIn,
+    [firstPage]: pageOfVideos([{ ...processing, status: 'QUEUED' }]),
+  });
+  const { events, view } = await loadedApp();
+  const listed = api.sent(firstPage).length;
+  api.change({
+    [firstPage]: {
+      ...pageOfVideos([{ ...processing, status: 'QUEUED' }]),
+      after: older.promise,
+    },
+  });
+  events.current().send('status', { ...processing, status: 'QUEUED' });
+  await waitFor(() => {
+    expect(api.sent(firstPage)).toHaveLength(listed + 1);
+  });
+
+  events.current().send('status', processing);
+  older.resolve();
+  await act(() => Bun.sleep(50));
+
+  expect(view.getByText('Processando', { selector: 'span' })).toBeDefined();
+});
+
+test('a status change does not lose the next page that was asked for', async () => {
+  const answer = Promise.withResolvers<void>();
+  const secondPage = 'GET /videos?limit=20&cursor=abc';
+  const api = await startFakeApi({
+    'GET /me': signedIn,
+    [firstPage]: pageOfVideos([processing], 'abc'),
+    [secondPage]: {
+      ...pageOfVideos([{ ...completed, id: 'v2', filename: 'neve.mov' }]),
+      after: answer.promise,
+    },
+  });
+  const { events, view } = await loadedApp();
+  await userEvent.click(view.getByRole('button', { name: 'Carregar mais' }));
+  await waitFor(() => {
+    expect(api.sent(secondPage)).toHaveLength(1);
+  });
+
+  events.current().send('status', processing);
+  answer.resolve();
+
+  await view.findByRole('heading', { name: 'neve.mov' });
 });
 
 test('every ready asks for the list again', async () => {
@@ -420,13 +477,9 @@ test('signing out closes the connection', async () => {
   const { events, view } = await loadedApp();
   const connection = events.current();
   connection.ready();
-  await userEvent.click(
-    view.getByRole('button', { name: 'Conta de Ana Souza' }),
-  );
 
-  await userEvent.click(view.getByRole('button', { name: 'Sair' }));
+  await signOut(view);
 
-  await view.findByRole('heading', { level: 1, name: 'Entrar' });
   expect(connection.readyState).toBe(connection.CLOSED);
   expect(events.connections).toHaveLength(1);
 });
@@ -442,11 +495,7 @@ test('signing out while waiting to reconnect gives up on it', async () => {
   await waitFor(() => {
     expect(time.sleeping()).toEqual([1_000]);
   });
-  await userEvent.click(
-    view.getByRole('button', { name: 'Conta de Ana Souza' }),
-  );
-  await userEvent.click(view.getByRole('button', { name: 'Sair' }));
-  await view.findByRole('heading', { level: 1, name: 'Entrar' });
+  await signOut(view);
 
   await time.advance(1_000);
 

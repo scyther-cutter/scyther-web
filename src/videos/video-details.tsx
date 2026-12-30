@@ -22,14 +22,14 @@ export function VideoDetails({
   preview,
   onCancelled,
 }: VideoDetailsProps) {
-  const processed = useProcessingPercent(video);
+  const processingPercent = useProcessingPercent(video);
 
   return (
     <>
       <Thumbnail
         video={video}
         preview={preview}
-        progress={upload?.percent ?? processed}
+        progress={upload?.percent ?? processingPercent}
       />
       <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
         {upload ? (
@@ -41,7 +41,7 @@ export function VideoDetails({
       {upload ? (
         <UploadProgress upload={upload} />
       ) : (
-        <ProcessingProgress video={video} percent={processed} />
+        <ProcessingProgress video={video} percent={processingPercent} />
       )}
       <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-5 text-sm sm:grid-cols-3">
         {factsOf(video).map(([term, value]) => (

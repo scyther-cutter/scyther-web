@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { confirmSession } from '../auth/session.ts';
 import type { Clock } from '../uploads/upload-manager.ts';
 import {
+  discardPendingAnswers,
   forgetProgress,
   refreshVideos,
   rememberProgress,
@@ -70,13 +71,18 @@ export class LiveVideos {
         void refreshVideos(this.queryClient);
       });
       events.addEventListener('status', ({ data }: MessageEvent<string>) => {
-        updateVideo(this.queryClient, JSON.parse(data) as Video);
-        void this.refreshSoon(signal);
+        void this.changeStatus(JSON.parse(data) as Video, signal);
       });
       events.addEventListener('progress', ({ data }: MessageEvent<string>) => {
         rememberProgress(this.queryClient, JSON.parse(data) as ProgressEvent);
       });
     });
+  }
+
+  private async changeStatus(video: Video, signal: AbortSignal) {
+    await discardPendingAnswers(this.queryClient);
+    updateVideo(this.queryClient, video);
+    await this.refreshSoon(signal);
   }
 
   private async refreshSoon(signal: AbortSignal) {

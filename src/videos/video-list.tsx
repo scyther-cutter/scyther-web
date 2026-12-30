@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '../ui/button.tsx';
 import { Notice } from '../ui/notice.tsx';
@@ -77,9 +78,11 @@ export function VideoList({
           ))}
         </ul>
       )}
-      {list.hasNextPage && (
+      {list.data && list.hasNextPage && (
         <LoadMore
-          loading={list.isFetchingNextPage}
+          key={status}
+          loadedPages={list.data.pages.length}
+          fetching={list.isFetching}
           failed={list.isFetchNextPageError}
           onLoad={() => void list.fetchNextPage()}
         />
@@ -141,12 +144,20 @@ function StatusFilter({ value, onChange }: StatusFilterProps) {
 }
 
 interface LoadMoreProps {
-  loading: boolean;
+  loadedPages: number;
+  fetching: boolean;
   failed: boolean;
   onLoad: () => void;
 }
 
-function LoadMore({ loading, failed, onLoad }: LoadMoreProps) {
+function LoadMore({ loadedPages, fetching, failed, onLoad }: LoadMoreProps) {
+  const [wantedPages, setWantedPages] = useState(loadedPages);
+  const loading = wantedPages > loadedPages && !failed;
+
+  useEffect(() => {
+    if (loading && !fetching) onLoad();
+  });
+
   const label = failed ? 'Tentar de novo' : 'Carregar mais';
 
   return (
@@ -154,7 +165,14 @@ function LoadMore({ loading, failed, onLoad }: LoadMoreProps) {
       {failed && (
         <Notice tone="danger">Não deu para carregar mais vídeos.</Notice>
       )}
-      <Button variant="ghost" busy={loading} onClick={onLoad}>
+      <Button
+        variant="ghost"
+        busy={loading}
+        onClick={() => {
+          if (failed) onLoad();
+          else setWantedPages(loadedPages + 1);
+        }}
+      >
         {loading ? 'Carregando' : label}
       </Button>
     </div>
@@ -167,12 +185,12 @@ interface VideoItemProps extends Row {
 
 function VideoItem({ video, upload, preview }: VideoItemProps) {
   const { filename, status } = video;
-  const processed = useProcessingPercent(video);
+  const processingPercent = useProcessingPercent(video);
   const thumbnail = (
     <Thumbnail
       video={video}
       preview={preview}
-      progress={upload?.percent ?? processed}
+      progress={upload?.percent ?? processingPercent}
     />
   );
 
@@ -212,7 +230,7 @@ function VideoItem({ video, upload, preview }: VideoItemProps) {
         {upload ? (
           <UploadProgress upload={upload} />
         ) : (
-          <ProcessingProgress video={video} percent={processed} />
+          <ProcessingProgress video={video} percent={processingPercent} />
         )}
       </div>
       {upload && (
