@@ -19,11 +19,20 @@ import {
   type UploadEnvironment,
 } from './uploads/upload-manager.ts';
 import { DashboardPage } from './videos/dashboard-page.tsx';
+import { LiveVideos, type LiveEnvironment } from './videos/live-videos.ts';
 import { VideoPage } from './videos/video-page.tsx';
+
+export type AppEnvironment = UploadEnvironment & LiveEnvironment;
+
+const appEnvironment: AppEnvironment = {
+  ...browserEnvironment,
+  openEvents: (url) => new EventSource(url),
+};
 
 interface RouterContext {
   queryClient: QueryClient;
   uploads: UploadManager;
+  live: LiveVideos;
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -86,7 +95,7 @@ const routeTree = rootRoute.addChildren([
 
 export function createAppRouter(
   history?: RouterHistory,
-  environment: UploadEnvironment = browserEnvironment,
+  environment: AppEnvironment = appEnvironment,
 ) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -104,10 +113,12 @@ export function createAppRouter(
     environment,
   );
 
+  const live = new LiveVideos(queryClient, environment);
+
   return createRouter({
     routeTree,
     history,
-    context: { queryClient, uploads },
+    context: { queryClient, uploads, live },
     defaultErrorComponent: ErrorPage,
   });
 }

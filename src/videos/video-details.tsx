@@ -1,12 +1,13 @@
 import { duration } from '../ui/duration.ts';
-import { Progress } from '../ui/progress.tsx';
 import { UploadActions } from '../uploads/upload-actions.tsx';
 import type { Upload } from '../uploads/upload-manager.ts';
 import { UploadProgress, UploadStatus } from '../uploads/upload-status.tsx';
 import { decimal, fileSize, shortDate } from './format.ts';
+import { ProcessingProgress } from './processing-progress.tsx';
 import { StatusBadge } from './status-badge.tsx';
 import { Thumbnail } from './thumbnail.tsx';
-import { statusLabels, statusMessage, type VideoDetail } from './video.ts';
+import { useProcessingPercent } from './use-processing-percent.ts';
+import { statusMessage, type VideoDetail } from './video.ts';
 
 interface VideoDetailsProps {
   video: VideoDetail;
@@ -21,9 +22,15 @@ export function VideoDetails({
   preview,
   onCancelled,
 }: VideoDetailsProps) {
+  const processed = useProcessingPercent(video);
+
   return (
     <>
-      <Thumbnail video={video} preview={preview} progress={upload?.percent} />
+      <Thumbnail
+        video={video}
+        preview={preview}
+        progress={upload?.percent ?? processed}
+      />
       <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
         {upload ? (
           <UploadStatus upload={upload} />
@@ -34,7 +41,7 @@ export function VideoDetails({
       {upload ? (
         <UploadProgress upload={upload} />
       ) : (
-        <ProcessingProgress video={video} />
+        <ProcessingProgress video={video} percent={processed} />
       )}
       <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-5 text-sm sm:grid-cols-3">
         {factsOf(video).map(([term, value]) => (
@@ -66,20 +73,6 @@ function VideoStatusLine({ video }: { video: VideoDetail }) {
         </span>
       )}
     </>
-  );
-}
-
-function ProcessingProgress({ video }: { video: VideoDetail }) {
-  const { filename, status, progress } = video;
-  if (status !== 'PROCESSING' || !progress) return null;
-
-  return (
-    <div className="mt-3">
-      <Progress
-        label={`${statusLabels[status]} ${filename}`}
-        value={Number(progress.percent)}
-      />
-    </div>
   );
 }
 

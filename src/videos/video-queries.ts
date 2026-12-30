@@ -1,10 +1,11 @@
 import {
   infiniteQueryOptions,
   queryOptions,
+  skipToken,
   type QueryClient,
 } from '@tanstack/react-query';
 import { api } from '../api/client.ts';
-import type { Video, VideoStatus } from './video.ts';
+import type { Progress, Video, VideoStatus } from './video.ts';
 
 const pageSize = 20;
 
@@ -14,6 +15,8 @@ export interface VideoPage {
 }
 
 const listKey = ['videos', 'list'] as const;
+export const detailKey = ['videos', 'detail'] as const;
+export const progressKey = ['progress'] as const;
 
 export const cachedStatuses = (queryClient: QueryClient) =>
   queryClient
@@ -37,7 +40,7 @@ export const videosQuery = (status?: VideoStatus) =>
 
 export const videoQuery = (id: string) =>
   queryOptions({
-    queryKey: ['videos', 'detail', id],
+    queryKey: [...detailKey, id],
     queryFn: async ({ signal }) => {
       const { data } = await api.GET('/videos/{id}', {
         params: { path: { id } },
@@ -45,4 +48,10 @@ export const videoQuery = (id: string) =>
       });
       return data!;
     },
+  });
+
+export const progressQuery = (id: string) =>
+  queryOptions<Progress>({
+    queryKey: [...progressKey, id],
+    queryFn: skipToken,
   });

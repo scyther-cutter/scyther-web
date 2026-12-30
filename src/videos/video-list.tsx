@@ -7,8 +7,10 @@ import { UploadActions } from '../uploads/upload-actions.tsx';
 import { UploadProgress, UploadStatus } from '../uploads/upload-status.tsx';
 import { useUploads } from '../uploads/use-uploads.ts';
 import { panel, videoRow } from './list-styles.ts';
+import { ProcessingProgress } from './processing-progress.tsx';
 import { StatusBadge } from './status-badge.tsx';
 import { Thumbnail } from './thumbnail.tsx';
+import { useProcessingPercent } from './use-processing-percent.ts';
 import {
   LoadingVideos,
   NoVideos,
@@ -165,8 +167,13 @@ interface VideoItemProps extends Row {
 
 function VideoItem({ video, upload, preview }: VideoItemProps) {
   const { filename, status } = video;
+  const processed = useProcessingPercent(video);
   const thumbnail = (
-    <Thumbnail video={video} preview={preview} progress={upload?.percent} />
+    <Thumbnail
+      video={video}
+      preview={preview}
+      progress={upload?.percent ?? processed}
+    />
   );
 
   return (
@@ -202,7 +209,11 @@ function VideoItem({ video, upload, preview }: VideoItemProps) {
             </>
           )}
         </div>
-        {upload && <UploadProgress upload={upload} />}
+        {upload ? (
+          <UploadProgress upload={upload} />
+        ) : (
+          <ProcessingProgress video={video} percent={processed} />
+        )}
       </div>
       {upload && (
         <div className="col-span-2 flex justify-end gap-1 empty:hidden lg:col-span-1">

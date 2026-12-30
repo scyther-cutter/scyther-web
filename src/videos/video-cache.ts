@@ -1,25 +1,49 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import {
   cachedStatuses,
+  detailKey,
+  progressKey,
+  progressQuery,
   videoQuery,
   videosQuery,
   type VideoPage,
 } from './video-queries.ts';
-import type { Video, VideoStatus } from './video.ts';
+import type {
+  ProgressEvent,
+  Video,
+  VideoDetail,
+  VideoStatus,
+} from './video.ts';
 
 type VideoPages = InfiniteData<VideoPage, string | undefined>;
 
 export function rememberVideo(queryClient: QueryClient, video: Video) {
-  queryClient.setQueryData(
-    videoQuery(video.id).queryKey,
-    (known) => known && { ...known, ...video },
-  );
+  updateVideo(queryClient, video);
   for (const status of cachedStatuses(queryClient)) {
     queryClient.setQueryData(
       videosQuery(status).queryKey,
       (list) => list && withVideo(list, video, status),
     );
   }
+}
+
+export function updateVideo(queryClient: QueryClient, video: Video) {
+  queryClient.setQueryData(
+    videoQuery(video.id).queryKey,
+    (known) => known && { ...known, ...video },
+  );
+  for (const status of cachedStatuses(queryClient)) {
+    const kept = matches(video, status) ? [video] : [];
+    queryClient.setQueryData(
+      videosQuery(status).queryKey,
+      (list) =>
+        list &&
+        mapItems(list, (items) =>
+          items.flatMap((item) => (item.id === video.id ? kept : [item])),
+        ),
+    );
+  }
+  if (video.status !== 'PROCESSING') forgetProgress(queryClient, video.id);
 }
 
 export function forgetVideo(queryClient: QueryClient, id: string) {
@@ -33,34 +57,63 @@ export function forgetVideo(queryClient: QueryClient, id: string) {
   }
 }
 
-export const refreshVideos = (queryClient: QueryClient) =>
-  queryClient.invalidateQueries({ queryKey: ['videos'] });
+export function rememberProgress(
+  queryClient: QueryClient,
+  { videoId, percent, updatedAt }: ProgressEvent,
+) {
+  const status = freshStatus(queryClient, videoId);
+  if (status && status !== 'PROCESSING') return;
+  queryClient.setQueryData(progressQuery(videoId).queryKey, {
+    percent,
+    updatedAt,
+  });
+}
+
+export function forgetProgress(queryClient: QueryClient, videoId?: string) {
+  const scope = videoId ? [videoId] : [];
+  void queryClient.resetQueries({ queryKey: [...progressKey, ...scope] });
+  queryClient.setQueriesData<VideoDetail>(
+    { queryKey: [...detailKey, ...scope] },
+    (known) => known && { ...known, progress: undefined },
+  );
+}
+
+export async function refreshVideos(queryClient: QueryClient) {
+  const videos = { queryKey: ['videos'] };
+  await queryClient.cancelQueries(videos);
+  await queryClient.invalidateQueries(videos);
+}
+
+function freshStatus(queryClient: QueryClient, id: string) {
+  const detail = queryClient.getQueryState(videoQuery(id).queryKey);
+  if (detail?.data && !detail.isInvalidated) return detail.data.status;
+
+  return cachedStatuses(queryClient)
+    .map((status) => queryClient.getQueryState(videosQuery(status).queryKey))
+    .filter((list) => !list?.isInvalidated)
+    .flatMap((list) => list?.data?.pages ?? [])
+    .flatMap(({ items }) => items)
+    .find((video) => video.id === id)?.status;
+}
 
 function withVideo(
   list: VideoPages,
   video: Video,
   status: VideoStatus | undefined,
 ): VideoPages {
-  const matches = !status || status === video.status;
-  const known = list.pages.some(({ items }) =>
+  const listed = list.pages.some(({ items }) =>
     items.some(({ id }) => id === video.id),
   );
-  if (known) {
-    return mapItems(list, (items) =>
-      items.flatMap((item) => {
-        if (item.id !== video.id) return [item];
-        return matches ? [video] : [];
-      }),
-    );
-  }
-
   const [first, ...rest] = list.pages;
-  if (!matches || !first) return list;
+  if (listed || !matches(video, status) || !first) return list;
   return {
     ...list,
     pages: [{ ...first, items: [video, ...first.items] }, ...rest],
   };
 }
+
+const matches = (video: Video, status: VideoStatus | undefined) =>
+  !status || status === video.status;
 
 const mapItems = (
   list: VideoPages,

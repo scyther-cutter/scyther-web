@@ -2,7 +2,7 @@
 
 SPA do Scyther: cadastro, login, upload de vídeos, progresso em tempo real e download (React, Vite, TypeScript, TanStack Router e Query, React Hook Form, Zod, Tailwind).
 
-Por enquanto, dá para criar conta, entrar, sair, enviar vídeos e ver o estado de cada um. O progresso ao vivo do processamento e as ações (baixar, reprocessar e excluir) vêm nas próximas fatias.
+Por enquanto, dá para criar conta, entrar, sair, enviar vídeos e acompanhar cada um ao vivo. As ações (baixar, reprocessar e excluir) vêm na próxima fatia.
 
 O design está em [2026-12-29-scyther-web-design.md](https://github.com/scyther-cutter/scyther-docs/blob/main/docs/superpowers/specs/2026-12-29-scyther-web-design.md).
 
@@ -62,6 +62,20 @@ O navegador manda o arquivo em partes direto ao S3. Quem cuida disso é o `Uploa
 - Sair da conta descarta os envios sem excluir os vídeos: eles aparecem como "Envio interrompido" até a API marcá-los como `ABANDONED`.
 
 O S3 precisa liberar `PUT` para a origem do front e expor o `ETag` no CORS. O ambiente local libera só `http://localhost:5173`.
+
+## Tempo real
+
+Enquanto há sessão, o `LiveVideos` (`src/videos/live-videos.ts`) mantém uma conexão `EventSource` em `/api/videos/events`. Ela fecha ao sair, ou quando a sessão vence.
+
+| Evento | O que o app faz |
+|---|---|
+| `ready` | Descarta o progresso guardado e consulta os vídeos de novo, porque o que mudou antes dele não chega pela conexão. A API manda em seguida o progresso atual dos vídeos ativos |
+| `status` | Atualiza o vídeo na hora e recarrega a lista, no máximo uma vez por segundo. Com filtro, o vídeo que deixou de combinar some |
+| `progress` | Move a barra e o corte da miniatura, sem consultar a API. É ignorado se o vídeo não está em `PROCESSING` |
+
+- Quando um vídeo sai de `PROCESSING`, o progresso dele é descartado. Assim, um reprocessamento não começa com a barra da execução anterior.
+- O corte só aparece nos vídeos enviados nesta aba, porque os outros não têm miniatura antes de `COMPLETED`.
+- O navegador reconecta sozinho quando a rede cai, mas desiste quando a resposta não é 200, como num 502 durante um deploy. Nesse caso o app consulta `/api/me`: com 401, mostra a sessão expirada; senão, abre outra conexão depois de 1 s, dobrando a espera até 30 s.
 
 ## Verificações
 

@@ -7,6 +7,12 @@ export type Video =
 export type VideoDetail =
   operations['getVideosById']['responses'][200]['content']['application/json'];
 
+export type Progress = NonNullable<VideoDetail['progress']>;
+
+export interface ProgressEvent extends Progress {
+  videoId: string;
+}
+
 export type VideoStatus = Video['status'];
 
 export type FrameFormat = Video['frameFormat'];
