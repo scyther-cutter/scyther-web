@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { ApiError } from '../api/api-error.ts';
 import { api } from '../api/client.ts';
 import { ScytherArt } from '../ui/brand.tsx';
@@ -23,21 +23,20 @@ export function RegisterPage() {
   );
 }
 
-interface FieldErrors {
-  name?: string;
-  email?: string;
-  password?: string;
+interface Account {
+  name: string;
+  email: string;
+  password: string;
 }
 
 function RegisterForm() {
   const navigate = useNavigate();
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const { register, handleSubmit, getValues, setError, formState } =
+    useForm<Account>({ defaultValues: { name: '', email: '', password: '' } });
+  const { errors } = formState;
 
-  const register = useMutation({
-    mutationFn: (account: { name: string; email: string; password: string }) =>
+  const signUp = useMutation({
+    mutationFn: (account: Account) =>
       api.POST('/auth/register', { body: account }),
     onSuccess: (_, { email }) =>
       navigate({
@@ -45,79 +44,62 @@ function RegisterForm() {
         search: true,
         state: { notice: 'account-created', email },
       }),
+    onError: (error, { email }) => {
+      if (isEmailTaken(error) && getValues('email') === email) {
+        setError('email', { type: 'taken' }, { shouldFocus: true });
+      }
+    },
   });
-  const refusedEmail =
-    register.error instanceof ApiError && register.error.code === 'EMAIL_TAKEN'
-      ? register.variables?.email
-      : undefined;
-
-  const submit = () => {
-    const invalid = {
-      name: nameError(name),
-      email: emailError(email),
-      password: passwordError(password),
-    };
-    setErrors(invalid);
-    register.reset();
-    if (!invalid.name && !invalid.email && !invalid.password) {
-      register.mutate({ name, email, password });
-    }
-  };
 
   return (
     <form
       noValidate
       className="mt-7 space-y-4"
       onSubmit={(event) => {
-        event.preventDefault();
-        submit();
+        void handleSubmit((account) => {
+          signUp.mutate(account);
+        })(event);
       }}
     >
-      {register.error && refusedEmail === undefined && (
-        <Notice tone="danger">{register.error.message}</Notice>
+      {signUp.error && !isEmailTaken(signUp.error) && (
+        <Notice tone="danger">{signUp.error.message}</Notice>
       )}
       <Field
+        {...register('name', { validate: nameError })}
         label="Nome"
         autoComplete="name"
-        error={errors.name}
-        value={name}
-        onChange={(event) => {
-          setName(event.target.value);
-        }}
+        error={errors.name?.message}
       />
       <Field
+        {...register('email', { validate: emailError })}
         label="E-mail"
         type="email"
         autoComplete="email"
         hint="Avisamos por aqui quando um vídeo ficar pronto ou falhar."
         error={
-          errors.email ??
-          (refusedEmail === email ? <EmailTaken email={email} /> : undefined)
+          errors.email?.type === 'taken' ? (
+            <EmailTaken email={getValues('email')} />
+          ) : (
+            errors.email?.message
+          )
         }
-        value={email}
-        onChange={(event) => {
-          setEmail(event.target.value);
-        }}
       />
       <PasswordField
+        {...register('password', { validate: passwordError })}
         label="Senha"
         autoComplete="new-password"
         hint="De 8 a 72 caracteres."
-        error={errors.password}
-        value={password}
-        onChange={(event) => {
-          setPassword(event.target.value);
-        }}
+        error={errors.password?.message}
       />
-      <Button
-        type="submit"
-        busy={register.isPending}
-        className="min-h-12 w-full"
-      >
-        {register.isPending ? 'Criando conta' : 'Criar conta'}
+      <Button type="submit" busy={signUp.isPending} className="min-h-12 w-full">
+        {signUp.isPending ? 'Criando conta' : 'Criar conta'}
       </Button>
     </form>
   );
+}
+
+function isEmailTaken(error: Error) {
+  return error instanceof ApiError && error.code === 'EMAIL_TAKEN';
 }
 
 function EmailTaken({ email }: { email: string }) {

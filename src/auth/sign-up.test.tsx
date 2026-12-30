@@ -1,4 +1,4 @@
-import type { RenderResult } from '@testing-library/react';
+import { waitFor, type RenderResult } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'bun:test';
 import {
@@ -124,7 +124,7 @@ test.each([
 
   await signUp(view, { ...valid, ...change });
 
-  expect(view.getByText(message)).toBeDefined();
+  expect(await view.findByText(message)).toBeDefined();
   expect(view.container.querySelectorAll('[aria-invalid=true]')).toHaveLength(
     1,
   );
@@ -145,6 +145,23 @@ test.each([
 
   await view.findByRole('heading', { level: 1, name: 'Entrar' });
   expect(api.sent('POST /auth/register')).toHaveLength(1);
+});
+
+test('an invalid form focuses the first field to fix, whose error leaves once fixed', async () => {
+  await startFakeApi({ 'GET /me': signedOut });
+  const { view } = openApp('/register');
+
+  await signUp(view, { ...valid, email: 'ana', password: '1234567' });
+
+  const email = view.getByRole('textbox', { name: 'E-mail' });
+  expect(document.activeElement).toBe(email);
+
+  await userEvent.type(email, '@exemplo.com');
+
+  await waitFor(() => {
+    expect(view.queryByText('Informe um e-mail válido.')).toBeNull();
+  });
+  expect(view.getByText(passwordMessage)).toBeDefined();
 });
 
 test('another failure is said above the form', async () => {

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useRouter } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { ApiError } from '../api/api-error.ts';
 import { api } from '../api/client.ts';
 import { ScytherArt } from '../ui/brand.tsx';
@@ -38,68 +38,60 @@ export function LoginPage() {
   );
 }
 
+interface Credentials {
+  email: string;
+  password: string;
+}
+
 function LoginForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { notice, email: knownEmail } = useLocation().state;
-  const [email, setEmail] = useState(knownEmail ?? '');
-  const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>(
-    {},
-  );
+  const { notice, email: knownEmail = '' } = useLocation().state;
+  const { register, handleSubmit, resetField, formState } =
+    useForm<Credentials>({
+      defaultValues: { email: knownEmail, password: '' },
+    });
+  const { errors } = formState;
   const [blockedFor, blockFor] = useCountdown();
 
   const login = useMutation({
-    mutationFn: () => api.POST('/auth/login', { body: { email, password } }),
+    mutationFn: (credentials: Credentials) =>
+      api.POST('/auth/login', { body: credentials }),
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
       await router.invalidate();
     },
     onError: (error) => {
       if (!(error instanceof ApiError)) return;
-      if (error.status === 401) setPassword('');
+      if (error.status === 401) resetField('password');
       if (error.retryAfterSeconds) blockFor(error.retryAfterSeconds);
     },
   });
-
-  const submit = () => {
-    const invalid = {
-      email: emailError(email),
-      password: password ? undefined : 'Informe a senha.',
-    };
-    setErrors(invalid);
-    if (!invalid.email && !invalid.password) login.mutate();
-  };
 
   return (
     <form
       noValidate
       className="mt-7 space-y-4"
       onSubmit={(event) => {
-        event.preventDefault();
-        submit();
+        void handleSubmit((credentials) => {
+          login.mutate(credentials);
+        })(event);
       }}
     >
       {notice && login.isIdle && <LoginNotice notice={notice} />}
       <LoginError error={login.error} blocked={blockedFor > 0} />
       <Field
+        {...register('email', { validate: emailError })}
         label="E-mail"
         type="email"
         autoComplete="email"
-        error={errors.email}
-        value={email}
-        onChange={(event) => {
-          setEmail(event.target.value);
-        }}
+        error={errors.email?.message}
       />
       <PasswordField
+        {...register('password', { required: 'Informe a senha.' })}
         label="Senha"
         autoComplete="current-password"
-        error={errors.password}
-        value={password}
-        onChange={(event) => {
-          setPassword(event.target.value);
-        }}
+        error={errors.password?.message}
       />
       <Button
         type="submit"

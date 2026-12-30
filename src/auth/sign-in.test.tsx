@@ -182,7 +182,10 @@ test('does not send a sign in without e-mail or password', async () => {
 
   await userEvent.click(await view.findByRole('button', { name: 'Entrar' }));
 
-  expect(view.getByText('Informe um e-mail válido.')).toBeDefined();
+  expect(await view.findByText('Informe um e-mail válido.')).toBeDefined();
   expect(view.getByText('Informe a senha.')).toBeDefined();
+  expect(document.activeElement).toBe(
+    view.getByRole('textbox', { name: 'E-mail' }),
+  );
   expect(api.sent('POST /auth/login')).toHaveLength(0);
 });
