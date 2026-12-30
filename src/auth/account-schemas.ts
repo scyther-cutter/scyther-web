@@ -1,8 +1,6 @@
 import { z } from 'zod';
 
-const email = z
-  .string()
-  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Informe um e-mail válido.');
+const email = z.email('Informe um e-mail válido.');
 
 export const credentialsSchema = z.object({
   email,

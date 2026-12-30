@@ -118,6 +118,11 @@ test.each([
     passwordMessage,
   ],
   ['an invalid e-mail', { email: 'ana@exemplo' }, 'Informe um e-mail válido.'],
+  [
+    'an e-mail with two dots in a row',
+    { email: 'ana..souza@exemplo.com' },
+    'Informe um e-mail válido.',
+  ],
 ])('does not send %s', async (_, change, message) => {
   const api = await startFakeApi({ 'GET /me': signedOut });
   const { view } = openApp('/register');
